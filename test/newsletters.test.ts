@@ -225,6 +225,11 @@ describe('emailKindOf', () => {
     expect(emailKindOf({ campaign: 'event-connect-52' })).toBe('community');
     expect(emailKindOf({ campaign: 'member.welcome' })).toBe('transactional');
     expect(emailKindOf({})).toBe('transactional');
+    expect(emailKindOf({ campaign: 'event.reminder' })).toBe('bulk');
+    expect(emailKindOf({ campaign: 'event.feedback' })).toBe('bulk');
+    expect(emailKindOf({ campaign: 'event.cancelled' })).toBe('bulk');
+    expect(emailKindOf({ campaign: 'member.claim' })).toBe('bulk');
+    expect(emailKindOf({ campaign: 'event.confirmation' })).toBe('transactional');
   });
 });
 

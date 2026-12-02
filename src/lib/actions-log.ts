@@ -493,8 +493,9 @@ export function describeAction(row: LogRow, names: LogNames = emptyNames()): Des
             str(v) === 'ses' ? 'Amazon SES' : str(v) === 'resend' ? 'Resend' : 'the same service';
           if (!('community' in a) && !('newsletter' in a))
             return P(`Switched email sending to ${name(a.provider)}`);
+          const bulk = 'bulk' in a ? `, bulk automatic emails through ${name(a.bulk)}` : '';
           return P(
-            `Set the email services: automatic emails through ${name(a.provider)}, community emails through ${name(a.community)}, newsletters through ${name(a.newsletter)}`,
+            `Set the email services: automatic emails through ${name(a.provider)}${bulk}, community emails through ${name(a.community)}, newsletters through ${name(a.newsletter)}`,
           );
         }
         if (action === 'email-setup') {

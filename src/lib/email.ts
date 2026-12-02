@@ -207,22 +207,37 @@ export const defaultEmailProvider = (): EmailProvider =>
   env.EMAIL_PROVIDER === 'ses' ? 'ses' : 'resend';
 
 /**
- * The three kinds of email, each sent through its own service (Admin > Email delivery):
- * automatic emails (registrations, reminders, confirmations, notifications), emails the team
- * writes to a list (Email the community, an event's attendees) and newsletters.
+ * The four kinds of email, each sent through its own service (Admin > Email delivery):
+ * automatic emails to one person (registrations, tickets, confirmations, notifications), bulk
+ * automatic emails (the same message to many people at once, see BULK_CAMPAIGNS), emails the
+ * team writes to a list (Email the community, an event's attendees) and newsletters.
  */
-export type EmailKind = 'transactional' | 'community' | 'newsletter';
-export const EMAIL_KINDS: EmailKind[] = ['transactional', 'community', 'newsletter'];
+export type EmailKind = 'transactional' | 'bulk' | 'community' | 'newsletter';
+export const EMAIL_KINDS: EmailKind[] = ['transactional', 'bulk', 'community', 'newsletter'];
 export const EMAIL_KIND_NAMES: Record<EmailKind, string> = {
   transactional: 'Automatic emails',
+  bulk: 'Bulk automatic emails',
   community: 'Community emails',
   newsletter: 'Newsletters',
 };
+
+/**
+ * The automatic emails sent to many people at once (their template keys): the reminder the day
+ * before an event, the feedback request the day after, the notice when an event is cancelled and
+ * Contacts > Invite to join.
+ */
+export const BULK_CAMPAIGNS = [
+  'event.reminder',
+  'event.feedback',
+  'event.cancelled',
+  'member.claim',
+];
 
 /** The kind of an email, from its campaign unless it says (newsletter-3, community-…, event-…). */
 export function emailKindOf(m: Pick<EmailMessage, 'campaign' | 'kind'>): EmailKind {
   if (m.kind) return m.kind;
   const c = m.campaign ?? '';
+  if (BULK_CAMPAIGNS.includes(c)) return 'bulk';
   if (c.startsWith('newsletter-')) return 'newsletter';
   if (c.startsWith('community-') || c.startsWith('event-')) return 'community';
   return 'transactional';
@@ -253,8 +268,8 @@ async function chosenProviders() {
 
 /**
  * The provider an email goes through. Automatic emails: the service chosen in Admin > Email
- * delivery (settings key `emailProvider`), else EMAIL_PROVIDER. Community emails and newsletters:
- * their own choice (`emailProviders`), else the same as automatic emails. A chosen service whose
+ * delivery (settings key `emailProvider`), else EMAIL_PROVIDER. Bulk automatic emails, community
+ * emails and newsletters: their own choice (`emailProviders`), else the same as automatic emails. A chosen service whose
  * key was removed falls back too.
  */
 export async function emailProvider(
@@ -270,10 +285,11 @@ export async function emailProvider(
 
 /** The service of each kind of email, for Admin > Email delivery and the reports. */
 export async function emailProviders(e?: EmailEnv): Promise<Record<EmailKind, EmailProvider>> {
-  const [transactional, community, newsletter] = await Promise.all(
-    EMAIL_KINDS.map((k) => emailProvider(e, k)),
-  );
-  return { transactional: transactional!, community: community!, newsletter: newsletter! };
+  const all = await Promise.all(EMAIL_KINDS.map((k) => emailProvider(e, k)));
+  return Object.fromEntries(EMAIL_KINDS.map((k, i) => [k, all[i]!])) as Record<
+    EmailKind,
+    EmailProvider
+  >;
 }
 
 /**
