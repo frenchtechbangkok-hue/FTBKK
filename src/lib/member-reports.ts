@@ -25,6 +25,8 @@ export interface ReportEvent {
   title: string;
   startsAt: Date;
   status: string;
+  /** A "no check-in" event: everyone registered counts as having come. */
+  noCheckIn?: boolean;
 }
 export interface ReportRegistration {
   eventId: number;
@@ -138,8 +140,10 @@ export function memberReports(
     .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
   const cameTo = past.map((event) => {
     const rs = byEvent.get(event.id) ?? [];
-    const checkedIn = rs.filter((r) => r.status === 'attended');
-    const came = checkedIn.length ? checkedIn : rs.filter((r) => r.status === 'registered');
+    const checkedIn = event.noCheckIn ? [] : rs.filter((r) => r.status === 'attended');
+    const came = checkedIn.length
+      ? checkedIn
+      : rs.filter((r) => r.status === 'registered' || r.status === 'attended');
     return {
       event,
       counted: (checkedIn.length ? 'checked in' : 'registered') as EventShare['counted'],

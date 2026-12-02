@@ -146,7 +146,9 @@ const sections = [
                             </span>
                           </>
                         ) : (
-                          <span class="text-sm text-muted">Check-in not used</span>
+                          <span class="text-sm text-muted">
+                            {e.noCheckIn ? 'No check-in' : 'Check-in not used'}
+                          </span>
                         )}
                       </td>
                     )}

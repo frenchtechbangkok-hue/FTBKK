@@ -1,9 +1,9 @@
 // The figures of a past event shown with its recap (the event page's Recap section and the
 // newsletter's Event recap block): people who came, companies, the feedback rating, speakers.
 // Counts only, never names. recapFigures is pure (unit tested); loadRecapFigures reads D1.
-import { and, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { getDb } from '../db';
-import { eventFeedback, eventSpeakers, registrations } from '../db/schema';
+import { eventFeedback, eventSpeakers, events, registrations } from '../db/schema';
 
 export interface RecapFigure {
   value: string;
@@ -21,13 +21,17 @@ export function recapFigures(input: {
   registrations: { status: string; guests: number; company: string | null }[];
   ratings: number[];
   speakers: number;
+  /** A "no check-in" event: everyone registered counts (walk-ins included). */
+  noCheckIn?: boolean;
 }): RecapFigure[] {
   const out: RecapFigure[] = [];
-  const attended = input.registrations.filter((r) => r.status === 'attended');
+  const attended = input.noCheckIn
+    ? []
+    : input.registrations.filter((r) => r.status === 'attended');
   // Check-in used: the people who came. Otherwise the people registered.
   const counted = attended.length
     ? attended
-    : input.registrations.filter((r) => r.status === 'registered');
+    : input.registrations.filter((r) => r.status === 'registered' || r.status === 'attended');
   const people = counted.reduce((n, r) => n + 1 + Math.max(0, r.guests || 0), 0);
   if (people > 0)
     out.push({ value: String(people), label: attended.length ? 'attendees' : 'registered' });
@@ -58,7 +62,7 @@ export async function loadRecapFigures(eventIds: number[]): Promise<Map<number, 
   const out = new Map<number, RecapFigure[]>();
   if (!eventIds.length) return out;
   const db = getDb();
-  const [regs, ratings, speakers] = await Promise.all([
+  const [regs, ratings, speakers, noCheckIn] = await Promise.all([
     db
       .select({
         eventId: registrations.eventId,
@@ -82,6 +86,10 @@ export async function loadRecapFigures(eventIds: number[]): Promise<Map<number, 
       .from(eventSpeakers)
       .where(inArray(eventSpeakers.eventId, eventIds))
       .groupBy(eventSpeakers.eventId),
+    db
+      .select({ id: events.id })
+      .from(events)
+      .where(and(inArray(events.id, eventIds), eq(events.noCheckIn, true))),
   ]);
   for (const id of eventIds)
     out.set(
@@ -90,6 +98,7 @@ export async function loadRecapFigures(eventIds: number[]): Promise<Map<number, 
         registrations: regs.filter((r) => r.eventId === id),
         ratings: ratings.filter((r) => r.eventId === id).map((r) => r.rating),
         speakers: Number(speakers.find((s) => s.eventId === id)?.n ?? 0),
+        noCheckIn: noCheckIn.some((e) => e.id === id),
       }),
     );
   return out;

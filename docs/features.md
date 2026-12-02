@@ -48,6 +48,20 @@ screen by screen for the team.
   "No registration needed: just come along" instead of the form or "Registration is closed", and
   nobody can register (`registrationState` returns `reason: 'none'`). The social post texts say
   "just come along" instead of "Register".
+- **Events with no check-in**: an event can keep registration but skip check-in at the door ("No
+  check-in at this event" in the event form's registration box, `events.no_check_in`, migration
+  0052). Everyone registered then counts as having come and nobody as a no-show: the event has no
+  show-up rate and stays out of the show-up rate, no-shows and average checked in of Dashboards
+  and insights (`eventRows` sets `attended` to 0 and `showUp` to null, walk-ins included in
+  "registered"); Contacts and Members never count a no-show there, even when a walk-in was added;
+  the recap figures (event page and newsletter), the member reports, the "First time" and
+  "Regular" badges (`earlierAttendance`), the weekly summary ("42 registered (no check-in)") and
+  the day-after feedback email (to everyone registered) treat registrants as attendees. The
+  check-in screens are hidden: the event is left out of the Check-in picker, its check-in page
+  redirects to its registrations, "Check-in mode", "Check in" buttons, "Mark as checked in" boxes
+  and the "Checked in" audience of Email registrants are hidden, the day-before email to the team
+  drops its check-in paragraph and its button opens the registrations, and confirmations and
+  reminders carry no ticket QR code.
 - **Online events and live streams**: the event form's Venue box asks "Where does it take place?":
   **At a venue** (venue name, address, map link, plus an optional **Link for online streaming**) or
   **Online** (a required **Link to join online**, the webinar; no venue, address or map). Columns

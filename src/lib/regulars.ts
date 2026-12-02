@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, lt, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { getDb } from '../db';
 import { events, registrations } from '../db/schema';
@@ -29,7 +29,7 @@ export const newcomersHint = (n: number) =>
 
 /**
  * Earlier events each person came to, by lowercased email: published events that started before
- * this one where they were checked in. Without `email`, for everyone registered for this event
+ * this one where they were checked in (or registered, at a "no check-in" event). Without `email`, for everyone registered for this event
  * (one query); with it, for that person only. People who never came are missing from the map.
  */
 export async function earlierAttendance(
@@ -45,7 +45,11 @@ export async function earlierAttendance(
     .innerJoin(events, eq(events.id, registrations.eventId))
     .where(
       and(
-        eq(registrations.status, 'attended'),
+        or(
+          eq(registrations.status, 'attended'),
+          // A "no check-in" event: being registered counts as having come.
+          and(eq(registrations.status, 'registered'), eq(events.noCheckIn, true)),
+        ),
         eq(events.status, 'published'),
         lt(events.startsAt, event.startsAt),
         ne(events.id, event.id),

@@ -148,6 +148,8 @@ export const EventSchema = z
     status: z.enum(['draft', 'published', 'cancelled']),
     inviteOnly: z.boolean().optional().default(false),
     listed: z.boolean().optional().default(false),
+    /** People register but nobody is checked in: no no-shows, no check-in screens. */
+    noCheckIn: z.boolean().optional().default(false),
   })
   .refine((e) => !e.endsAt || e.endsAt > e.startsAt, {
     path: ['endsAt'],

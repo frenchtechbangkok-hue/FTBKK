@@ -17,6 +17,8 @@ const [event] = await db
   .from(events)
   .where(eq(events.id, Number(Astro.params.id)));
 if (!event) return Astro.redirect('/admin/events');
+// A "no check-in" event has no check-in screen: its registrations page instead.
+if (event.noCheckIn) return Astro.redirect(`/admin/registrations?event=${event.id}`);
 // How many earlier events each person came to, for the "First time" and "Regular" badges.
 const counts = await earlierAttendance(event);
 // With membership open, people who aren't members get a "Not a member" flag, to invite them.

@@ -465,7 +465,8 @@ export async function sendConfirmation(
   const cancelUrl = siteUrl(`/events/${e.slug}/cancel?token=${r.token}`);
   const map = mapLink(e);
   const waitlist = r.status === 'waitlist';
-  const t = waitlist ? null : await ticket(e, r.token);
+  // A "no check-in" event has no ticket to show at the door: no QR code.
+  const t = waitlist || e.noCheckIn ? null : await ticket(e, r.token);
   const sp = await emailSponsors(e.id);
   const w = await renderTemplate(
     waitlist ? 'registration.waitlist' : 'registration.confirmed',
@@ -487,13 +488,13 @@ export async function sendConfirmation(
       { label: waitlist ? 'Leave the waitlist' : "Can't come? Cancel", url: cancelUrl },
     ],
     ticket: t?.ticket,
-    attachments: t ? [icsAttachment(e), t.attachment] : undefined,
+    attachments: waitlist ? undefined : [icsAttachment(e), ...(t ? [t.attachment] : [])],
     dataUrl: myDataUrl(r.token),
   });
 }
 
 export async function sendPromotion(e: Event, r: RegistrationRow) {
-  const t = await ticket(e, r.token);
+  const t = e.noCheckIn ? null : await ticket(e, r.token);
   const sp = await emailSponsors(e.id);
   const w = await renderTemplate('registration.promoted', eventVars(e, r.name));
   await sendEmail({
@@ -510,8 +511,8 @@ export async function sendPromotion(e: Event, r: RegistrationRow) {
       { label: 'Event page', url: siteUrl(`/events/${e.slug}`) },
       { label: 'Cancel', url: siteUrl(`/events/${e.slug}/cancel?token=${r.token}`) },
     ],
-    ticket: t.ticket,
-    attachments: [icsAttachment(e), t.attachment],
+    ticket: t?.ticket,
+    attachments: [icsAttachment(e), ...(t ? [t.attachment] : [])],
     dataUrl: myDataUrl(r.token),
   });
 }
@@ -536,7 +537,7 @@ export function reminderEmail(
     action: eventAction(e, map, w.buttonLabel),
     links: [
       ...streamLink(e),
-      { label: 'Show my ticket', url: ticketUrl(e, r.token) },
+      ...(e.noCheckIn ? [] : [{ label: 'Show my ticket', url: ticketUrl(e, r.token) }]),
       {
         label: "Can't come any more? Cancel",
         url: siteUrl(`/events/${e.slug}/cancel?token=${r.token}`),

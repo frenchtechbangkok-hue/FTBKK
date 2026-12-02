@@ -67,7 +67,15 @@ export interface ContactRegistration {
   /** The feedback they gave after the event (1-5 stars and a comment), if any. */
   feedbackRating?: number | null;
   feedbackComment?: string | null;
-  event: { id: number; title: string; slug: string; startsAt: Date; endsAt: Date | null };
+  event: {
+    id: number;
+    title: string;
+    slug: string;
+    startsAt: Date;
+    endsAt: Date | null;
+    /** A "no check-in" event: still registered there never means no-show. */
+    noCheckIn?: boolean;
+  };
 }
 
 export interface ContactOrg {
@@ -218,7 +226,10 @@ export function buildContacts(
 ): Contact[] {
   const membersByEmail = new Map(memberRows.map((m) => [m.email.toLowerCase(), m]));
   // Past events where at least one person was checked in: there, "registered" means no-show.
-  const checkInUsed = new Set(regs.filter((r) => r.status === 'attended').map((r) => r.event.id));
+  // Never at a "no check-in" event, even if a walk-in was added there.
+  const checkInUsed = new Set(
+    regs.filter((r) => r.status === 'attended' && !r.event.noCheckIn).map((r) => r.event.id),
+  );
   const ended = (e: ContactRegistration['event']) => (e.endsAt ?? e.startsAt) < now;
 
   const byEmail = new Map<string, (ContactOrg & { relation: 'owner' | 'contact' })[]>();
@@ -346,6 +357,7 @@ const contactRegistrations = () =>
         slug: events.slug,
         startsAt: events.startsAt,
         endsAt: events.endsAt,
+        noCheckIn: events.noCheckIn,
       },
     })
     .from(registrations)

@@ -290,9 +290,11 @@ const coming =
             <p class="text-sm text-muted">{formatEventDate(event.startsAt, event.endsAt)}</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <Button href={`/admin/events/${event.id}/checkin`} size="sm">
-              Check-in mode
-            </Button>
+            {!event.noCheckIn && (
+              <Button href={`/admin/events/${event.id}/checkin`} size="sm">
+                Check-in mode
+              </Button>
+            )}
             <Button
               href={`/admin/registrations?event=${event.id}&add=1#add`}
               size="sm"
@@ -320,7 +322,9 @@ const coming =
               value: counts.registered + counts.attended,
               hint: event.capacity ? `of ${event.capacity} seats` : 'No seat limit',
             },
-            { label: 'Checked in', value: counts.attended },
+            event.noCheckIn
+              ? { label: 'Checked in', value: '–', hint: 'No check-in at this event' }
+              : { label: 'Checked in', value: counts.attended },
             { label: 'Waitlist', value: counts.waitlist },
             { label: 'Cancelled', value: counts.cancelled },
           ]}
@@ -508,12 +512,14 @@ const coming =
                     </li>
                   ))}
                 </ul>
-                <FormField
-                  name="attended"
-                  id="members-attended"
-                  type="checkbox"
-                  label="Mark them as checked in"
-                />
+                {!event.noCheckIn && (
+                  <FormField
+                    name="attended"
+                    id="members-attended"
+                    type="checkbox"
+                    label="Mark them as checked in"
+                  />
+                )}
                 <FormField
                   name="sendEmail"
                   id="members-email"
@@ -606,13 +612,15 @@ const coming =
                 />
               </div>
               <div class="grid gap-2 sm:col-span-2">
-                <FormField
-                  name="attended"
-                  id="manual-attended"
-                  type="checkbox"
-                  label="Mark as checked in"
-                  checked={manual.attended === 'on'}
-                />
+                {!event.noCheckIn && (
+                  <FormField
+                    name="attended"
+                    id="manual-attended"
+                    type="checkbox"
+                    label="Mark as checked in"
+                    checked={manual.attended === 'on'}
+                  />
+                )}
                 <FormField
                   name="sendEmail"
                   id="manual-email"
@@ -679,13 +687,15 @@ const coming =
                   accept=".csv,.tsv,.txt,text/csv"
                   required
                 />
-                <FormField
-                  name="attended"
-                  id="csv-attended"
-                  type="checkbox"
-                  label="Mark everyone as checked in"
-                  hint='Or use the "attended" column for some of them.'
-                />
+                {!event.noCheckIn && (
+                  <FormField
+                    name="attended"
+                    id="csv-attended"
+                    type="checkbox"
+                    label="Mark everyone as checked in"
+                    hint='Or use the "attended" column for some of them.'
+                  />
+                )}
                 <FormField
                   name="sendEmail"
                   id="csv-email"
@@ -777,7 +787,7 @@ const coming =
                   <td>
                     <form method="post" class="flex flex-wrap gap-1">
                       <input type="hidden" name="id" value={r.id} />
-                      {r.status === 'registered' && (
+                      {r.status === 'registered' && !event.noCheckIn && (
                         <Button
                           type="submit"
                           name="action"

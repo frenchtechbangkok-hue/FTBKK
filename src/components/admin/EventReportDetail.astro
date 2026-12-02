@@ -38,9 +38,11 @@ const kpis = [
     delta: r.showUp === null ? null : delta(r.attended, u?.avgAttended ?? null),
     hint:
       r.showUp === null
-        ? r.past
-          ? 'Check-in was not used'
-          : 'After the event'
+        ? r.event.noCheckIn
+          ? 'No check-in at this event'
+          : r.past
+            ? 'Check-in was not used'
+            : 'After the event'
         : `${r.walkIns} walk-ins, ${r.guests} guests`,
   },
   {
@@ -114,9 +116,11 @@ const more = [
           Feedback with names
         </Button>
       ) : (
-        <Button href={`/admin/events/${r.event.id}/checkin`} size="sm">
-          Open check-in
-        </Button>
+        !r.event.noCheckIn && (
+          <Button href={`/admin/events/${r.event.id}/checkin`} size="sm">
+            Open check-in
+          </Button>
+        )
       )}
     </div>
   </div>
