@@ -371,6 +371,10 @@ screen by screen for the team.
   it through one-time email links (no accounts) and confirm it once a year. Free membership with
   a Member badge, approved in the admin (the "company membership", separate from individual
   membership: Settings > "Accept company membership applications").
+  The Member badge comes only from the listing's Company membership (`member_status = 'member'`);
+  the Badges checkboxes hold Sponsor and Board only (`MANUAL_BADGES`, `listingBadges()` in
+  `lib/directory.ts`), so a badge never shows twice. Migration 0053 turned hand-ticked "Member"
+  badges into memberships and removed `member` from `organisations.badges`.
   The team can keep a private note on each listing (Ecosystem > All listings or the listing's
   page; `organisations.admin_notes`, never shown on the site), also shown in the review queue.
   "Founded (year)" is optional and accepts 1800 up to the current year, checked when the form is

@@ -40,6 +40,19 @@ export const BADGES = {
 export type BadgeKey = keyof typeof BADGES;
 
 /**
+ * The badges the team ticks by hand on a listing. "Member" is not one of them: it comes only from
+ * the company membership (organisations.member_status), so it can never show twice.
+ */
+export const MANUAL_BADGES = ['sponsor', 'board'] as const;
+
+/** The badges a listing shows, in order: Member (from the company membership) first, never twice. */
+export function listingBadges(org: { badges: string[]; memberStatus?: string | null }): BadgeKey[] {
+  const out: BadgeKey[] = org.memberStatus === 'member' ? ['member'] : [];
+  for (const b of MANUAL_BADGES) if (org.badges.includes(b)) out.push(b);
+  return out;
+}
+
+/**
  * A group of partners of La French Tech Bangkok (Investors and VCs, Hospitality…). The groups are
  * edited in Admin > Ecosystem > Partners and saved in settings.partnerGroups; `key` is stored on
  * the organisation (organisations.partner_type) and never changes once created.
