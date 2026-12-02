@@ -13,6 +13,8 @@ export interface StatEvent {
   startsAt: Date;
   capacity: number | null;
   status: string;
+  /** "No check-in" event: registrants are counted as people who came, never as no-shows. */
+  noCheckIn?: boolean;
 }
 
 export interface StatRegistration {
@@ -73,9 +75,10 @@ export interface EventRow {
   past: boolean;
   /** Seats taken: registered + checked in, with guests. */
   registered: number;
-  attended: number;
   waitlist: number;
   cancelled: number;
+  /** Checked in (with guests); 0 at a "no check-in" event. */
+  attended: number;
   /** attended / registered, for past events where check-in was used; else null. */
   showUp: number | null;
   noShows: number | null;
@@ -119,12 +122,17 @@ export function eventRows(
     .map((event): EventRow => {
       const rs = byEvent.get(event.id) ?? [];
       const by = (s: StatRegistration['status']) => rs.filter((r) => r.status === s);
-      const checkedIn = by('attended');
+      const registered = sum(by('registered')) + sum(by('attended'));
+      // A "no check-in" event: everyone with a seat counts as having come (walk-ins included).
+      const checkedIn = event.noCheckIn ? [] : by('attended');
       const attended = sum(checkedIn);
-      const registered = sum(by('registered')) + attended;
       const past = event.startsAt < now;
       const showUp = past && attended > 0 && registered > 0 ? attended / registered : null;
-      const came = checkedIn.length ? checkedIn : past ? by('registered') : [];
+      const came = checkedIn.length
+        ? checkedIn
+        : past
+          ? rs.filter((r) => r.status === 'registered' || r.status === 'attended')
+          : [];
       const emails = [...new Set(came.map((r) => emailOf(r.email)).filter((e) => e !== null))];
       const firstTimers = emails.filter((e) => !seen.has(e)).length;
       if (past) for (const e of emails) seen.add(e);
@@ -254,6 +262,7 @@ export function eventReport(
   const ids = new Set(ofKind.map((r) => r.event.id));
   const selectedIds = new Set(selected.map((r) => r.event.id));
   const kindRegs = regs.filter((r) => ids.has(r.eventId));
+  const noCheckIn = new Set(ofKind.filter((r) => r.event.noCheckIn).map((r) => r.event.id));
 
   // New registrations and check-ins over time, in the period.
   const { unit, buckets } = periodBuckets(f.period);
@@ -270,7 +279,7 @@ export function eventReport(
     unit,
     labels: buckets.map((b) => b.label),
     registrations: per((r) => (r.status === 'cancelled' ? null : r.createdAt)),
-    checkIns: per((r) => r.checkedInAt),
+    checkIns: per((r) => (noCheckIn.has(r.eventId) ? null : r.checkedInAt)),
   };
 
   // Past events with registrations, oldest first (the last 24 of the period).
@@ -373,7 +382,9 @@ export function leadTime(regs: StatRegistration[], startOf: Map<number, Date>) {
 function cameRegs(regs: StatRegistration[], rows: EventRow[]) {
   const counted = new Map(rows.map((r) => [r.event.id, r.counted]));
   return regs.filter((r) =>
-    counted.get(r.eventId) === 'checked in' ? r.status === 'attended' : r.status === 'registered',
+    counted.get(r.eventId) === 'checked in'
+      ? r.status === 'attended'
+      : r.status === 'registered' || r.status === 'attended',
   );
 }
 

@@ -1,5 +1,5 @@
 ---
-import { asc, desc, gte, lt, and, ne } from 'drizzle-orm';
+import { asc, desc, eq, gte, lt, and, ne } from 'drizzle-orm';
 import '../../styles/global.css';
 import { getDb } from '../../db';
 import { events } from '../../db/schema';
@@ -20,7 +20,8 @@ const fields = {
   registered: registrationCount(['registered', 'attended']),
   attended: registrationCount(['attended']),
 };
-const notCancelled = ne(events.status, 'cancelled');
+// "No check-in" events have nothing to do at the door, so they are left out.
+const notCancelled = and(ne(events.status, 'cancelled'), eq(events.noCheckIn, false));
 // Anything that started in the last two days (so an evening event is still "today" after
 // midnight), then what's coming, then a few recent ones for late check-ins.
 const since = new Date(now.getTime() - 2 * 86400_000);

@@ -65,7 +65,8 @@ export function feedbackDue(
 
 /**
  * Day-after feedback email (one-click 1 to 5 rating) to the people who came: those checked in, or,
- * when check-in wasn't used for the event, everyone still registered. Once per registration.
+ * when check-in wasn't used for the event (or it is a "no check-in" event), everyone still
+ * registered. Once per registration.
  */
 export async function sendFeedbackRequests(now: Date) {
   const recent = await getDb()
@@ -81,16 +82,17 @@ export async function sendFeedbackRequests(now: Date) {
   let sent = 0;
   for (const e of recent.filter((e) => feedbackDue(e, now))) {
     // Mark first so a crash mid-way never sends twice. Check-in counts as used only when someone
-    // pre-registered was checked in: walk-ins are added as 'attended' without any scan.
+    // pre-registered was checked in (walk-ins are added as 'attended' without any scan), and never
+    // at a "no check-in" event (?2), where everyone registered gets the email.
     const { results } = await env.DB.prepare(
       `UPDATE registrations SET feedback_sent_at = unixepoch()
        WHERE event_id = ?1 AND email IS NOT NULL AND feedback_sent_at IS NULL
-         AND (status = 'attended' OR (status = 'registered' AND NOT EXISTS (
+         AND (status = 'attended' OR (status = 'registered' AND (?2 = 1 OR NOT EXISTS (
            SELECT 1 FROM registrations
-           WHERE event_id = ?1 AND status = 'attended' AND walk_in = 0)))
+           WHERE event_id = ?1 AND status = 'attended' AND walk_in = 0))))
        RETURNING name, email, token`,
     )
-      .bind(e.id)
+      .bind(e.id, e.noCheckIn ? 1 : 0)
       .all<{ name: string; email: string; token: string }>();
     const text = await loadTemplateText('event.feedback');
     const res = await sendEmailBatch(results.map((r) => feedbackEmail(e, r, text)));

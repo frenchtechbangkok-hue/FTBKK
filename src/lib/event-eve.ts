@@ -6,7 +6,9 @@ import { bangkokDay } from './cron-events';
 import {
   EMAIL_TEMPLATES,
   applyTemplate,
+  defaultText,
   loadTemplateText,
+  splitParagraphs,
   type EmailText,
 } from './email-templates';
 import { sendEmail } from './email';
@@ -158,8 +160,9 @@ export async function eveEmail(e: Event, now: Date, text?: EmailText | null) {
     getSettings(),
     text === undefined ? loadTemplateText(EVE_KEY) : Promise.resolve(text),
   ]);
+  const def = EMAIL_TEMPLATES[EVE_KEY];
   const checkin = siteUrl(`/admin/events/${e.id}/checkin`);
-  const w = applyTemplate(EMAIL_TEMPLATES[EVE_KEY], saved, {
+  const w = applyTemplate(def, e.noCheckIn ? withoutCheckIn(saved ?? defaultText(def)) : saved, {
     event: e.title,
     day: bangkokDay(e.startsAt) === bangkokDay(now) ? 'today' : 'tomorrow',
     date: [formatEventDate(e.startsAt, e.endsAt), e.venue].filter(Boolean).join(', '),
@@ -174,7 +177,20 @@ export async function eveEmail(e: Event, now: Date, text?: EmailText | null) {
     campaign: w.campaign,
     paragraphs: w.paragraphs,
     bodyHtml: w.bodyHtml,
-    action: { label: w.buttonLabel, url: checkin },
+    // A "no check-in" event: no check-in page, the button opens its registrations instead.
+    action: e.noCheckIn
+      ? { label: 'See the registrations', url: siteUrl(`/admin/registrations?event=${e.id}`) }
+      : { label: w.buttonLabel, url: checkin },
+  };
+}
+
+/** The words without their paragraphs about the check-in page, for a "no check-in" event. */
+export function withoutCheckIn(text: EmailText): EmailText {
+  return {
+    ...text,
+    body: splitParagraphs(text.body)
+      .filter((p) => !p.includes('{checkin}'))
+      .join('\n\n'),
   };
 }
 

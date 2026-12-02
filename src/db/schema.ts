@@ -72,6 +72,11 @@ export const events = sqliteTable(
     registrationOpen: integer('registration_open', { mode: 'boolean' }).notNull().default(true),
     /** Information only: nobody registers, people just come along (walk-in welcome). */
     noRegistration: integer('no_registration', { mode: 'boolean' }).notNull().default(false),
+    /**
+     * People register but nobody is checked in at the door: registrants count as having come,
+     * never as no-shows, and the check-in screens are hidden.
+     */
+    noCheckIn: integer('no_check_in', { mode: 'boolean' }).notNull().default(false),
     /** null = open as soon as the event is published. Members may start memberEarlyDays before. */
     registrationOpensAt: ts('registration_opens_at'),
     registrationClosesAt: ts('registration_closes_at'),

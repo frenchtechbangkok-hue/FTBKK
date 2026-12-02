@@ -54,6 +54,7 @@ export async function loadEventStatData() {
         inviteOnly: events.inviteOnly,
         listed: events.listed,
         noRegistration: events.noRegistration,
+        noCheckIn: events.noCheckIn,
       })
       .from(events),
     db

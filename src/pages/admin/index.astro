@@ -55,6 +55,7 @@ const [
       endsAt: events.endsAt,
       status: events.status,
       capacity: events.capacity,
+      noCheckIn: events.noCheckIn,
       registered: registrationCount(['registered', 'attended']),
       waitlist: registrationCount(['waitlist']),
     })
@@ -355,7 +356,7 @@ const changeTone = { up: 'text-success', down: 'text-danger', same: 'text-muted'
                 >
                   {e.status}
                 </Badge>
-                {happeningNow(e.startsAt) && e.status !== 'cancelled' && (
+                {happeningNow(e.startsAt) && e.status !== 'cancelled' && !e.noCheckIn && (
                   <a href={`/admin/events/${e.id}/checkin`} class="text-sm font-semibold">
                     Check in
                   </a>

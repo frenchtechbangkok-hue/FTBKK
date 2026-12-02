@@ -922,6 +922,13 @@ const inviteLink =
             value={str('registrationClosesAt')}
             hint="Empty = when the event starts."
           />
+          <FormField
+            name="noCheckIn"
+            label="No check-in at this event"
+            type="checkbox"
+            checked={!!values.noCheckIn}
+            hint="People register, but nobody is checked in at the door. Everyone registered counts as having come: no no-shows, the event stays out of show-up rates, and the check-in screens are hidden."
+          />
           {settings.memberPriority ? (
             <>
               <FormField

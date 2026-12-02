@@ -160,6 +160,11 @@ uses any more.
     capacity and registration dates are hidden, since they don't apply. The events list shows "no
     registration" next to the status.
 - **Capacity** empty means unlimited. When full, people join the waitlist.
+- **No check-in at this event** (in the registration box): tick it when people register but
+  nobody is checked in at the door. Everyone registered then counts as having come, never as a
+  no-show, and the event stays out of the show-up rates in Dashboards and insights. The check-in
+  screens are hidden for it (Check-in, "Check-in mode", "Check in" buttons), the day-before email
+  to the team links to the registrations instead, and registrants get no ticket QR code.
 - **Cancel the event** keeps it on the site with a "Cancelled" label and closes registration.
 - Below the event form, **Speakers**, **Sponsors and hosts** and **Recap** each have their own
   save button and save only that section. If another section has unsaved changes, the page asks
@@ -506,7 +511,7 @@ enrolment at check-in.
   or group in the bar to **Add** or **Remove** it, as on Contacts. The Events column shows events attended, no-shows and the newsletter.
   **Export these members (CSV)** downloads the list with the filters applied, with their profile,
   sectors, join and renewal dates, event figures, newsletter answer and notes. No-shows count only
-  events where check-in was used; event figures and the newsletter answer come from Contacts.
+  events where check-in was used (never an event marked "No check-in"); event figures and the newsletter answer come from Contacts.
   Tick members and write a reason to **Suspend** them (they
   keep their page but lose the WhatsApp button; remove them from the group by hand).
   **Reactivate** undoes a suspension. **Email their member link** sends confirmed members a fresh link to their page

@@ -170,6 +170,8 @@ export interface EventLine {
   registered: number;
   waitlist: number;
   attended: number;
+  /** A "no check-in" event: nobody counted at the door. */
+  noCheckIn?: boolean;
 }
 
 const when = (e: Pick<EventLine, 'startsAt' | 'endsAt'>) => formatEventDate(e.startsAt, e.endsAt);
@@ -185,6 +187,8 @@ export function upcomingLine(e: EventLine) {
 }
 
 export function heldLine(e: EventLine) {
+  if (e.noCheckIn)
+    return `${e.title}, ${when(e)}: ${e.registered + e.attended} registered (no check-in).`;
   return `${e.title}, ${when(e)}: ${e.attended} came of ${e.registered + e.attended} registered.`;
 }
 
@@ -353,6 +357,7 @@ export async function weeklySummaryData(now: Date) {
       registered: of('registered'),
       waitlist: of('waitlist'),
       attended: of('attended'),
+      noCheckIn: e.noCheckIn,
     };
   });
 

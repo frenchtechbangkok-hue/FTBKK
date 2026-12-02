@@ -49,10 +49,12 @@ let errors: Record<string, string> = {};
 let error = '';
 let notice = '';
 let unreached: string[] = [];
-// After the event, default to the people checked in, unless check-in wasn't used.
+// After the event, default to the people checked in, unless check-in wasn't used (or the event
+// has no check-in, where "Checked in" isn't offered).
 const ended = (event.endsAt ?? event.startsAt) < new Date();
 let values: Record<string, unknown> = {
-  audience: ended && audienceCounts(rows).attended > 0 ? 'attended' : 'registered',
+  audience:
+    ended && !event.noCheckIn && audienceCounts(rows).attended > 0 ? 'attended' : 'registered',
 };
 
 if (Astro.request.method === 'POST') {
@@ -210,7 +212,7 @@ const plural = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
       <fieldset>
         <legend class="text-sm font-semibold text-ink">Send to</legend>
         <div class="mt-2 grid gap-2 sm:grid-cols-2">
-          {AUDIENCE_KEYS.map((a) => (
+          {AUDIENCE_KEYS.filter((a) => !(event.noCheckIn && a === 'attended')).map((a) => (
             <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-line p-3 has-checked:border-accent has-checked:bg-accent/5">
               <input
                 type="radio"

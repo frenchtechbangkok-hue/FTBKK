@@ -182,9 +182,11 @@ const csvBase = href({}, '/admin/reports/events.csv');
                 >
                   Registrations
                 </Button>
-                <Button href={`/admin/events/${next.event.id}/checkin`} size="sm">
-                  Open check-in
-                </Button>
+                {!next.event.noCheckIn && (
+                  <Button href={`/admin/events/${next.event.id}/checkin`} size="sm">
+                    Open check-in
+                  </Button>
+                )}
               </div>
             )}
           </div>
