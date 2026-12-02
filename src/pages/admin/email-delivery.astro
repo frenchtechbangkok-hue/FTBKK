@@ -64,6 +64,7 @@ const Action = z.discriminatedUnion('intent', [
   z.object({
     intent: z.literal('provider'),
     provider: z.enum(['resend', 'ses']),
+    bulk: z.enum(['', 'resend', 'ses']).default(''),
     community: z.enum(['', 'resend', 'ses']).default(''),
     newsletter: z.enum(['', 'resend', 'ses']).default(''),
   }),
@@ -112,17 +113,20 @@ if (Astro.request.method === 'POST') {
       notice = `${PROVIDER_NAMES[provider]} accepted the test for ${to}. It should arrive within a minute; if not, look in spam.`;
     } else error = `${PROVIDER_NAMES[provider]} refused the test: ${res.error ?? 'unknown error'}`;
   } else if (parsed.data.intent === 'provider') {
-    const { provider, community, newsletter } = parsed.data;
-    const missing = [provider, community, newsletter].find(
+    const { provider, bulk, community, newsletter } = parsed.data;
+    const missing = [provider, bulk, community, newsletter].find(
       (p): p is EmailProvider => !!p && p !== current && !ready0[p],
     );
     if (missing) {
       error = `${PROVIDER_NAMES[missing]} has no key yet, so it can't send. Add it in Setup below first.`;
     } else {
       const before = { provider: current, ...(await getSettings()).emailProviders };
-      const after = { provider, community, newsletter };
+      const after = { provider, bulk, community, newsletter };
       if (JSON.stringify(before) !== JSON.stringify({ ...before, ...after })) {
-        await saveSettings({ emailProvider: provider, emailProviders: { community, newsletter } });
+        await saveSettings({
+          emailProvider: provider,
+          emailProviders: { bulk, community, newsletter },
+        });
         await audit(actor, 'email-provider', 'settings', null, before, after);
         notice = 'Saved: the services below are used from now on. Send a test below to check.';
       }
@@ -191,7 +195,8 @@ const inUse = await emailProviders(setup);
 const saved = await getSettings();
 const KIND_HINTS: Record<(typeof EMAIL_KINDS)[number], string> = {
   transactional:
-    'Registrations, tickets, reminders, confirmations, member emails and notifications to the team.',
+    'Emails to one person: registrations, tickets, confirmations, member emails and notifications to the team.',
+  bulk: 'The same email to many people at once: the reminder the day before an event, the feedback request the day after, the notice when an event is cancelled and Contacts > Invite to join. Through Resend, the free plan stops at 100 a day.',
   community: "Email the community and the emails written to an event's attendees.",
   newsletter: 'Everything sent from Newsletters, tests included.',
 };

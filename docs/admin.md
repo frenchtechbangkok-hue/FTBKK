@@ -962,11 +962,15 @@ event's page) is written each time, so it is only listed. Every save and reset i
 or Amazon SES) and whether each one has its key, and is where both are set up.
 
 - **Sending service**: pick Resend or Amazon SES for each kind of email and press **Save the
-  services**: **Automatic emails** (registrations, tickets, reminders, confirmations, member
-  emails, notifications to the team), **Community emails** (Email the community and the emails
-  written to an event's attendees) and **Newsletters** (everything sent from Newsletters, tests
-  included). Community emails and newsletters can also follow automatic emails ("The same service
-  as automatic emails"). It applies at once and can be changed back the same way; each change is
+  services**: **Automatic emails** (emails to one person: registrations, tickets, confirmations,
+  member emails, notifications to the team), **Bulk automatic emails** (the same email to many
+  people at once: the reminder the day before an event, the feedback request the day after, the
+  notice when an event is cancelled and Contacts > Invite to join), **Community emails** (Email
+  the community and the emails written to an event's attendees) and **Newsletters** (everything
+  sent from Newsletters, tests included). Bulk automatic emails, community emails and newsletters
+  can also follow automatic emails ("The same service as automatic emails", the default). Keep the
+  bulk ones on Amazon SES if automatic emails ever go back to Resend: Resend's free plan stops at
+  100 emails a day, which one event's reminders can use up. It applies at once and can be changed back the same way; each change is
   in the Actions log. Only a service whose key is set is offered.
   Amazon SES sends the site's emails since 9 November 2026 (production access in Sydney: no
   practical cap). It costs about US$0.10 per 1,000 emails, billed each month by AWS. Resend's

@@ -329,10 +329,11 @@ screen by screen for the team.
   their `newsletter_sends` rows.
 - **Email delivery** (`/admin/email-delivery`): emails go through Resend or Amazon SES, picked
   on the page under **Sending service** for each kind of email (`emailKindOf()` in
-  `src/lib/email.ts`: automatic emails, community emails from campaigns `community-…` and
-  `event-…`, newsletters from `newsletter-…` or `kind: 'newsletter'`). Settings key
-  `emailProvider` holds the automatic emails' service and `emailProviders` the community and
-  newsletter ones (empty = the same as automatic emails), read by `emailProvider(env, kind)` in
+  `src/lib/email.ts`: automatic emails, bulk automatic emails from the template keys in
+  `BULK_CAMPAIGNS` (`event.reminder`, `event.feedback`, `event.cancelled`, `member.claim`),
+  community emails from campaigns `community-…` and `event-…`, newsletters from `newsletter-…` or
+  `kind: 'newsletter'`). Settings key `emailProvider` holds the automatic emails' service and
+  `emailProviders` the bulk, community and newsletter ones (empty = the same as automatic emails), read by `emailProvider(env, kind)` in
   `src/lib/email.ts`; a batch is one kind; only services whose key is set are offered; `EMAIL_PROVIDER` in
   `wrangler.jsonc` is the default until a choice is saved, and the fallback if the chosen key is
   removed; each switch is in the Actions log). `EMAIL_DAILY_LIMIT` and `EMAIL_MONTHLY_LIMIT` only
