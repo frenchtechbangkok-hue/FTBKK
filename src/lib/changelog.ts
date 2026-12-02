@@ -22,6 +22,7 @@ export const RELEASES: Release[] = [
   {
     version: '26.12.03',
     date: '2026-12-02',
+    pr: 153,
     title: 'Own sending service for bulk automatic emails',
     summary:
       'Settings > Email delivery has a fourth choice, "Bulk automatic emails", for the automatic emails that go to many people at once (the reminder the day before an event, the feedback request the day after, the notice when an event is cancelled and Invite to join), so they can use another service than the one-to-one automatic emails; until it is set they follow automatic emails as before.',
