@@ -24,7 +24,7 @@ import {
 } from '../../../lib/orgs';
 import { fieldErrors, formToObject } from '../../../lib/forms';
 import { IMAGE_TYPES, storeUpload } from '../../../lib/uploads';
-import { BADGES, ORG_STATUSES } from '../../../lib/directory';
+import { BADGES, MANUAL_BADGES, ORG_STATUSES } from '../../../lib/directory';
 import { formatDate, slugify } from '../../../lib/format';
 
 const db = getDb();
@@ -254,7 +254,7 @@ const badges = (values.badges as string[] | undefined) ?? [];
       <fieldset class="admin-panel">
         <legend class="text-sm font-semibold">Badges</legend>
         <div class="mt-2 grid gap-2">
-          {Object.entries(BADGES).map(([k, label]) => (
+          {MANUAL_BADGES.map((k) => (
             <label class="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -263,10 +263,13 @@ const badges = (values.badges as string[] | undefined) ?? [];
                 checked={badges.includes(k)}
                 class="accent-brand"
               />
-              {label}
+              {BADGES[k]}
             </label>
           ))}
         </div>
+        <p class="mt-2 text-xs text-muted">
+          The Member badge shows on its own when Company membership below is "Member".
+        </p>
       </fieldset>
       <fieldset class="admin-panel grid gap-3">
         <legend class="text-sm font-semibold">Partner of La French Tech Bangkok</legend>

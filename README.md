@@ -19,7 +19,7 @@ The website of La French Tech Bangkok, live at https://french-tech-bangkok.com s
   and feedback figures). The team gets an email the day before each event (key figures, what
   attendees told us, the check-in link).
 - **Ecosystem**: a directory of French companies, startups and partners in Thailand. Owners manage
-  their listing through email links, no accounts.
+  their listing through email links, no accounts. The Member badge follows the company membership.
 - **Blog** with RSS, and **Resources**: Thailand Tech Pulse (PDFs for members while membership is
   open), the Founder's Guide, Expanding to Thailand and Come work in France
   (French Tech Visa).

@@ -455,8 +455,10 @@ uses any more.
   company membership applications (the Member badge in the directory; people join as individual
   members on the Join page, see Members), oldest first. Aim to answer within 5 days (the badge turns red after).
   **Approve**, or write a short reason and **Reject**. The person gets an email either way.
-- **All listings**: search and open any organisation to edit it, set badges (Member, Sponsor,
-  Board), change its owners or hide it. Hiding is better than deleting.
+- **All listings**: search and open any organisation to edit it, set badges (Sponsor, Board),
+  change its owners or hide it. Hiding is better than deleting. The **Member** badge is not a
+  checkbox: it shows by itself when **Company membership** is "Member" (and goes away when the
+  membership lapses).
   The **Team notes** box (in the list and at the top of the listing's page) keeps a private note:
   who you spoke to, follow-ups, context for the board. Only the team sees it, it also shows on the
   listing's cards in To review, and the search covers it. Click **Save note** to keep it.

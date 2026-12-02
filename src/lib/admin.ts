@@ -19,6 +19,7 @@ import { sendEmail } from './email';
 import { NO_REASON, renderTemplate } from './email-templates';
 import { issueToken } from './tokens';
 import { renewalDates } from './lifecycle';
+import { MANUAL_BADGES } from './directory';
 
 // ---------- dates (Bangkok is UTC+7 all year, no DST) ----------
 
@@ -195,7 +196,7 @@ export async function uniqueContentSlug(
 export const AdminOrgExtras = z.object({
   slug: slugField,
   status: z.enum(['unverified', 'pending', 'published', 'rejected', 'expired', 'hidden']),
-  badges: z.array(z.enum(['member', 'sponsor', 'board'])).default([]),
+  badges: z.array(z.enum(MANUAL_BADGES)).default([]),
   partnerType: z
     .union([z.literal(''), partnerKey])
     .optional()
@@ -344,15 +345,11 @@ export async function decideMembership(
   if (!app) return;
   const org = await orgById(app.orgId);
   if (!org) return;
-  const badges = approve
-    ? [...new Set([...org.badges, 'member'])]
-    : org.badges.filter((b) => b !== 'member');
   await db
     .update(organisations)
     .set({
       memberStatus: approve ? 'member' : 'none',
       memberSince: approve ? new Date() : org.memberSince,
-      badges,
       updatedAt: new Date(),
     })
     .where(eq(organisations.id, org.id));

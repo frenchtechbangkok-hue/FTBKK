@@ -1,7 +1,7 @@
 ---
 import Card from './Card.astro';
 import Badge from './Badge.astro';
-import { BADGES, CATEGORIES, type BadgeKey, type Category } from '../lib/directory';
+import { BADGES, CATEGORIES, listingBadges, type Category } from '../lib/directory';
 import { initials, mediaUrl } from '../lib/format';
 
 interface Props {
@@ -20,8 +20,7 @@ interface Props {
 }
 const { org } = Astro.props;
 const logo = mediaUrl(org.logoKey);
-const badges = [...org.badges];
-if (org.memberStatus === 'member') badges.unshift('member');
+const badges = listingBadges(org);
 ---
 
 <Card href={`/ecosystem/${org.slug}`} class="h-full">
@@ -47,7 +46,7 @@ if (org.memberStatus === 'member') badges.unshift('member');
     <div class="mt-auto flex flex-wrap gap-1.5">
       {org.partnerType && <Badge tone="brand">Partner</Badge>}
       {badges.map((b) => (
-        <Badge tone={b === 'member' ? 'brand' : 'neutral'}>{BADGES[b as BadgeKey] ?? b}</Badge>
+        <Badge tone={b === 'member' ? 'brand' : 'neutral'}>{BADGES[b]}</Badge>
       ))}
       {org.hiring && <Badge tone="success">Hiring</Badge>}
       {org.raising && <Badge tone="accent">Raising</Badge>}

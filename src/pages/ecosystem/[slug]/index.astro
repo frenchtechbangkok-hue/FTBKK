@@ -8,7 +8,7 @@ import Icon from '../../../components/Icon.astro';
 import Button from '../../../components/Button.astro';
 import { getPartnerGroups, orgBySlug } from '../../../lib/orgs';
 import { publishedOrganisations } from '../../../lib/queries';
-import { BADGES, CATEGORIES, type BadgeKey, type Category } from '../../../lib/directory';
+import { BADGES, CATEGORIES, listingBadges, type Category } from '../../../lib/directory';
 import { formatDate, initials, mediaUrl } from '../../../lib/format';
 import { plainText, renderMarkdown } from '../../../lib/markdown';
 
@@ -28,7 +28,7 @@ const logo = mediaUrl(org.logoKey);
 const sameText = (a: string, b: string) =>
   a.replace(/\W+/g, ' ').trim().toLowerCase() === b.replace(/\W+/g, ' ').trim().toLowerCase();
 const showPitch = !!org.pitch && !(org.descriptionMd && sameText(org.pitch, org.descriptionMd));
-const badges = [...(org.memberStatus === 'member' ? ['member'] : []), ...org.badges];
+const badges = listingBadges(org);
 const claimed = org.ownerEmails.length > 0;
 const partner = org.partnerType
   ? ((await getPartnerGroups()).find((g) => g.key === org.partnerType) ?? null)
@@ -88,7 +88,7 @@ const facts: [string, string][] = [
             </a>
           )}
           {badges.map((b) => (
-            <Badge tone={b === 'member' ? 'brand' : 'neutral'}>{BADGES[b as BadgeKey] ?? b}</Badge>
+            <Badge tone={b === 'member' ? 'brand' : 'neutral'}>{BADGES[b]}</Badge>
           ))}
           {org.hiring && <Badge tone="success">Hiring</Badge>}
           {org.raising && <Badge tone="accent">Raising</Badge>}
