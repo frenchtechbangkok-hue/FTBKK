@@ -22,6 +22,7 @@ export const RELEASES: Release[] = [
   {
     version: '26.12.02',
     date: '2026-12-02',
+    pr: 152,
     title: 'Member badge shows once on listings',
     summary:
       'On an Ecosystem listing the Member badge now comes only from "Company membership", so it no longer shows twice: the Badges box keeps Sponsor and Board, listings that had Member ticked by hand became member companies, and the badge goes away by itself when a membership lapses.',
