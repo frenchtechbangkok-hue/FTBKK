@@ -22,6 +22,7 @@ export const RELEASES: Release[] = [
   {
     version: '26.12.01',
     date: '2026-12-02',
+    pr: 151,
     title: 'Events with registration but no check-in',
     summary:
       'An event can now be marked "No check-in at this event": people still register, but nobody is counted as a no-show, the event stays out of show-up rates in the dashboards, contacts and members, its registrants count as attendees in recap figures and the weekly summary, and the check-in screens, ticket QR codes and check-in link in the day-before email are hidden for it.',
