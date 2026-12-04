@@ -606,7 +606,11 @@ failing directory step never holds it back. It has three groups: This week (new 
 registrations, events held, posts published, newsletters sent, messages, listings), Coming up
 (events, scheduled newsletters and social posts, and membership renewals of the next 7 days) and To do (members to
 review, messages to answer, failed social posts, drafts, directory queue, renewals). Settings > Weekly summary switches
-each part off (`weeklySummaryOff`); the parts fill `{summary}`; **Send me this week's summary** (Emails > Weekly summary) sends the real one to the signed-in admin only. No email per new member; and the day-before email of each event, `admin.event-tomorrow` in
+each part off (`weeklySummaryOff`), and shows a preview of the real email of the week; the parts fill `{summary}`, an
+`outline` placeholder: lines in the marks of `src/lib/email-outline.ts` (`# heading | subtitle`, `= figure | label` tiles,
+`## Label: figure`, `##!` for a to-do with something waiting, `- lead<TAB>rest` bullets, `~ note`) laid out as email HTML
+(key figure tiles, group headings, bold labels, bullet lists, empty parts gathered in one grey note per group), every value
+escaped, and as plain text for the text version; **Send me this week's summary** (Emails > Weekly summary) sends the real one to the signed-in admin only. No email per new member; and the day-before email of each event, `admin.event-tomorrow` in
 `src/lib/event-eve.ts`: daily job at 9:00 for published events with registration on tomorrow's
 Bangkok date (or today's, not started, when it was missed), once per event through
 `events.team_reminder_sent_at` (migration 0046; marked before sending, unmarked if the email

@@ -595,8 +595,34 @@ describe('list placeholders', () => {
 
   it('use the sample items in the admin preview', () => {
     const m = sampleEmail(def, defaultText(def));
-    expect(m.paragraphs[1]).toBe('THIS WEEK (MON 17 NOV TO SUN 23 NOV)');
-    expect(m.paragraphs.at(-1)).toMatch(/^Lotus Labs/);
+    expect(m.paragraphs[1]).toBe('2 new members · 14 new registrations · 9 things to do');
+    expect(m.paragraphs[2]).toBe('THIS WEEK (MON 17 NOV TO SUN 23 NOV)');
+    expect(m.paragraphs).toContain(
+      '- Lotus Labs, 30 November 2026 (unclaimed, invite someone to claim it).',
+    );
+  });
+
+  it('lay out a report with headings, figure tiles, bold labels and lists', () => {
+    const r = applyTemplate(def, null, sampleVars(def), 'https://site.test');
+    expect(r.bodyHtml).toContain('>This week <span');
+    expect(r.bodyHtml).toContain('<strong style="color:#160b47">New members</strong>');
+    expect(r.bodyHtml).toContain(
+      '<li style="margin:0 0 6px"><strong>Camille Martin</strong> <span',
+    );
+    expect(r.bodyHtml).not.toContain('ftbkkraw');
+    expect(r.bodyHtml).not.toMatch(/<p[^>]*><table/);
+  });
+
+  it('escape the names in a report', () => {
+    const r = applyTemplate(
+      def,
+      { subject: 'S', body: '{summary}', buttonLabel: 'Go' },
+      {
+        summary: ['# To do', '## Drafts: 1', '- <b>Evil</b>\t & co'],
+      },
+    );
+    expect(r.bodyHtml).toContain('<strong>&lt;b&gt;Evil&lt;/b&gt;</strong> <span');
+    expect(r.bodyHtml).not.toContain('<b>');
   });
 });
 
@@ -620,6 +646,8 @@ describe('Markdown messages', () => {
   it('leave every default plain-text email looking as before', () => {
     for (const k of TEMPLATE_KEYS) {
       const d = EMAIL_TEMPLATES[k];
+      // A report (the weekly summary) is laid out on purpose: tested above.
+      if (d.placeholders.some((p) => p.outline)) continue;
       const r = applyTemplate(d, null, sampleVars(d), origin);
       // A list heading (the welcome email's "Coming up next:") is the one change: now in bold.
       const html = visible(r.bodyHtml).replace(/<strong>([^<]*)<\/strong>/g, (_m, t: string) =>

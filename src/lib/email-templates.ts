@@ -11,6 +11,7 @@ import type { EmailMessage } from './email';
 import { formatEventDate } from './format';
 import { renderMarkdown } from './markdown';
 import { markdownText, styleHtml } from './email-markdown';
+import { outline } from './email-outline';
 import { siteOrigin } from './site';
 
 export type TemplateGroup =
@@ -36,6 +37,11 @@ export interface Placeholder {
   list?: boolean;
   /** For a list on a line of its own: its first item is a heading, shown in bold in the email. */
   heading?: boolean;
+  /**
+   * For a list on a line of its own: a report laid out with headings, figure tiles, bold labels
+   * and bullets (the line marks of lib/email-outline.ts), e.g. the weekly summary.
+   */
+  outline?: boolean;
 }
 
 export interface EmailTemplateDef {
@@ -871,38 +877,38 @@ export const EMAIL_TEMPLATES: Record<TemplateKey, EmailTemplateDef> = {
       {
         key: 'summary',
         description:
-          'The parts switched on in Settings > Weekly summary, under This week, Coming up and To do, one paragraph per line',
+          'The key figures, then the parts switched on in Settings > Weekly summary under This week, Coming up and To do, with headings, bold labels and lists',
         sample: [
-          'THIS WEEK (MON 17 NOV TO SUN 23 NOV)',
-          'New members: 2.',
-          'New member: Camille Martin (camille@example.com), CEO, Siam Robotics. Founder or co-founder, heard of us via LinkedIn, joined 18 November 2026.',
-          'New member: Lucas Bernard (lucas@example.com). Student, joined 20 November 2026.',
-          'Event registrations: 14 new registrations.',
-          'French Tech Connect #54 (27 November): 12 new, 64 registered in all.',
-          'Career Forum (6 December): 2 new, 31 registered in all.',
-          'Events held: none.',
-          'Blog posts published: none.',
-          'Newsletters sent: none.',
-          'Messages received: 3.',
-          'Ecosystem listings added or published:',
-          'Siam Robotics: added and published.',
-          'COMING UP (TO SUN 30 NOV)',
-          'Events in the next 7 days:',
-          'French Tech Connect #54, Thursday 27 November 2026, 18:30: 64 registered.',
-          'Scheduled newsletters and social media posts: none.',
-          'Membership renewals due: none.',
-          'TO DO',
-          'Members to review: 5.',
-          'Messages to answer: 1.',
-          'Failed social media posts: none.',
-          'Blog posts in draft: 2.',
-          'Thailand data centres, a reality check (last edited 21 November 2026).',
-          'Welcome to our new website (last edited 12 November 2026).',
-          'Directory to review: nothing waiting.',
-          'Listing renewals due this month: 1.',
-          'Lotus Labs, 30 November 2026 (unclaimed, invite someone to claim it)',
+          '= 2 | new members',
+          '= 14 | new registrations',
+          '= 9 | things to do',
+          '# This week | Mon 17 Nov to Sun 23 Nov',
+          '## New members: 2',
+          '- Camille Martin\t(camille@example.com), CEO, Siam Robotics. Founder or co-founder, heard of us via LinkedIn, joined 18 November 2026.',
+          '- Lucas Bernard\t(lucas@example.com). Student, joined 20 November 2026.',
+          '## Event registrations: 14 new registrations',
+          '- French Tech Connect #54\t(27 November): 12 new, 64 registered in all.',
+          '- Career Forum\t(6 December): 2 new, 31 registered in all.',
+          '## Messages received: 3',
+          '## Ecosystem listings added or published: 1',
+          '- Siam Robotics\t: added and published.',
+          '~ Nothing this week: events held, blog posts published, newsletters sent.',
+          '# Coming up | to Sun 30 Nov',
+          '## Events in the next 7 days: 1',
+          '- French Tech Connect #54\t, Thursday 27 November 2026, 18:30: 64 registered.',
+          '~ Nothing planned: scheduled newsletters and social media posts, membership renewals.',
+          '# To do',
+          '##! Members to review: 5',
+          '##! Messages to answer: 1',
+          '##! Blog posts in draft: 2',
+          '- Thailand data centres, a reality check\t(last edited 21 November 2026).',
+          '- Welcome to our new website\t(last edited 12 November 2026).',
+          '##! Listing renewals due this month: 1',
+          '- Lotus Labs\t, 30 November 2026 (unclaimed, invite someone to claim it).',
+          '~ All clear: failed social media posts, directory to review.',
         ].join('\n'),
         list: true,
+        outline: true,
       },
     ],
     required: ['summary'],
@@ -1111,13 +1117,16 @@ const escHtml = (s: string) =>
 /** Stands for a placeholder value while the Markdown is rendered (letters only: never styled). */
 const token = (i: number) => `ftbkkph${i}z`;
 const TOKEN = /ftbkkph(\d+)z/g;
+/** Stands for a block of HTML built by the site (an outline), alone in its paragraph. */
+const rawToken = (i: number) => `ftbkkraw${i}z`;
+const RAW = /<p[^>]*>\s*ftbkkraw(\d+)z\s*<\/p>/g;
 
 /**
  * The message's Markdown as email HTML. Placeholder values go in after the Markdown is rendered,
  * HTML-escaped with their line breaks kept, so a name or a typed reason is never read as
  * Markdown or HTML. In a link target ([text]({url})) a value must be a web or mailto address.
  */
-function messageHtml(md: string, values: string[], origin: string) {
+function messageHtml(md: string, values: string[], origin: string, raws: string[] = []) {
   const html = styleHtml(renderMarkdown(md, { breaks: true }), origin);
   return html
     .replace(/\b(href|src)="([^"]*)"/g, (all, attr: string, url: string) => {
@@ -1130,7 +1139,8 @@ function messageHtml(md: string, values: string[], origin: string) {
           : '#';
       return `${attr}="${escHtml(safe)}"`;
     })
-    .replace(TOKEN, (_m, i: string) => escHtml(values[Number(i)] ?? '').replace(/\n/g, '<br>'));
+    .replace(TOKEN, (_m, i: string) => escHtml(values[Number(i)] ?? '').replace(/\n/g, '<br>'))
+    .replace(RAW, (_m, i: string) => raws[Number(i)] ?? '');
 }
 
 /**
@@ -1154,11 +1164,23 @@ export function applyTemplate(
   const source = splitParagraphs(t.body);
   const values: string[] = [];
   const hold = (v: string) => token(values.push(v) - 1);
+  const raws: string[] = [];
   const paragraphs: string[] = [];
   const md: string[] = [];
   for (const p of source.length ? source : splitParagraphs(def.body)) {
     const k = STANDALONE.exec(p)?.[1];
     const v = k && has(vars, k) ? vars[k] : undefined;
+    if (
+      v !== undefined &&
+      typeof v !== 'string' &&
+      def.placeholders.some((ph) => ph.key === k && ph.outline)
+    ) {
+      // A report on a line of its own: built as HTML here, put in after the Markdown is rendered.
+      const o = outline(v);
+      paragraphs.push(...o.paragraphs);
+      md.push(rawToken(raws.push(o.html) - 1));
+      continue;
+    }
     if (v !== undefined && typeof v !== 'string') {
       // A list on a line of its own: one paragraph per item (the first in bold when a heading).
       let bold = def.placeholders.some((ph) => ph.key === k && ph.heading);
@@ -1183,7 +1205,7 @@ export function applyTemplate(
       oneLine(fillPlaceholders(t.subject, inSubject)) ||
       oneLine(fillPlaceholders(def.subject, inSubject)),
     paragraphs,
-    bodyHtml: messageHtml(md.join('\n\n'), values, origin),
+    bodyHtml: messageHtml(md.join('\n\n'), values, origin, raws),
     campaign: templateKeyOf(def),
     buttonLabel:
       def.buttonLabel === undefined

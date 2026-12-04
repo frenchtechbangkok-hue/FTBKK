@@ -25,6 +25,7 @@ import { sendEmail } from './email';
 import { getSettings } from './settings';
 import { failedSocialPosts } from './dashboard';
 import { TZ, formatDate, formatEventDate } from './format';
+import { bullet } from './email-outline';
 
 /**
  * The weekly summary to the team (Settings > General > Admin notifications), every Monday at
@@ -428,92 +429,123 @@ export type SummaryData = Awaited<ReturnType<typeof weeklySummaryData>>;
 const short = (d: Date) =>
   formatDate(d, { weekday: 'short', day: 'numeric', month: 'short', year: undefined });
 
-/** One part as paragraphs: a first line with its figure, then one line per item. */
-export function partLines(key: SummaryPart, d: SummaryData, now: Date): string[] {
+/** One item of a part: its lead (a name or title, shown in bold) and the rest of the line. */
+type Item = [lead: string, rest: string] | string;
+
+/** A part of the summary: its label, its figure (null when there is nothing) and its items. */
+export interface Part {
+  label: string;
+  value: string | null;
+  items: Item[];
+}
+
+/** A line split after its lead, e.g. "Connect" + " (27 November): 12 new". */
+const lead = (line: string, head: string): Item =>
+  line.startsWith(head) ? [head, line.slice(head.length)] : line;
+
+const n = (k: number) => (k ? String(k) : null);
+
+/** One part: its figure and one item per member, event, post... */
+export function partOf(key: SummaryPart, d: SummaryData, now: Date): Part {
+  const label = SUMMARY_PARTS.find((p) => p.key === key)!.label;
   switch (key) {
     case 'new-members':
-      return [
-        `New members: ${d.joined.length || 'none'}.`,
-        ...d.joined.slice(0, 50).map(newMemberLine),
-      ];
+      return {
+        label,
+        value: n(d.joined.length),
+        items: d.joined.slice(0, 50).map((m) => {
+          const line = newMemberLine(m).replace(/^New member: /, '');
+          return lead(line, m.name);
+        }),
+      };
     case 'registrations': {
       const fresh = d.upcoming.filter((e) => e.newThisWeek);
-      const n = fresh.reduce((t, e) => t + e.newThisWeek, 0);
-      return [
-        `Event registrations: ${count(n, 'new registration')}.`,
-        ...fresh.map(registrationLine),
-      ];
+      const k = fresh.reduce((t, e) => t + e.newThisWeek, 0);
+      return {
+        label,
+        value: k ? count(k, 'new registration') : null,
+        items: fresh.map((e) => lead(registrationLine(e), e.title)),
+      };
     }
     case 'events-held':
-      return d.held.length ? ['Events held:', ...d.held.map(heldLine)] : ['Events held: none.'];
+      return {
+        label,
+        value: n(d.held.length),
+        items: d.held.map((e) => lead(heldLine(e), e.title)),
+      };
     case 'posts-published':
-      return d.published.length
-        ? [
-            'Blog posts published:',
-            ...d.published.map((p) => `${p.title} (${p.publishedAt ? short(p.publishedAt) : ''}).`),
-          ]
-        : ['Blog posts published: none.'];
+      return {
+        label,
+        value: n(d.published.length),
+        items: d.published.map((p) => [
+          p.title,
+          p.publishedAt ? ` (${short(p.publishedAt)}).` : '.',
+        ]),
+      };
     case 'newsletters-sent':
-      return d.sent.length
-        ? [
-            'Newsletters sent:',
-            ...d.sent.map(
-              (n) => `${n.subject}, ${n.sentAt ? short(n.sentAt) : ''}, to ${n.n} people.`,
-            ),
-          ]
-        : ['Newsletters sent: none.'];
+      return {
+        label,
+        value: n(d.sent.length),
+        items: d.sent.map((x) => [
+          x.subject,
+          `${x.sentAt ? `, ${short(x.sentAt)}` : ''}, to ${x.n} people.`,
+        ]),
+      };
     case 'messages':
-      return [`Messages received: ${d.messages || 'none'}.`];
+      return { label, value: n(d.messages), items: [] };
     case 'listings':
-      return d.listings.length
-        ? [
-            'Ecosystem listings added or published:',
-            ...d.listings.slice(0, 30).map((o) => listingLine(o, d.since)),
-          ]
-        : ['Ecosystem listings added or published: none.'];
+      return {
+        label: 'Ecosystem listings added or published',
+        value: n(d.listings.length),
+        items: d.listings.slice(0, 30).map((o) => lead(listingLine(o, d.since), o.name)),
+      };
     case 'upcoming-events': {
       const soon = d.upcoming.filter((e) => e.startsAt < d.until);
-      return soon.length
-        ? ['Events in the next 7 days:', ...soon.map(upcomingLine)]
-        : ['Events in the next 7 days: none.'];
+      return {
+        label,
+        value: n(soon.length),
+        items: soon.map((e) => lead(upcomingLine(e), e.title)),
+      };
     }
     case 'scheduled': {
       const items = [
-        ...d.scheduledNewsletters.map((n) => ({
-          at: n.at!,
-          line: `Newsletter "${n.subject}", ${short(n.at!)}.`,
+        ...d.scheduledNewsletters.map((x) => ({
+          at: x.at!,
+          item: [`Newsletter "${x.subject}"`, `, ${short(x.at!)}.`] as Item,
         })),
         ...d.scheduledSocial.map((p) => ({
           at: p.at,
-          line: `Social media post on ${p.networks.join(', ') || 'social media'}, ${short(p.at)}: ${p.text.length > 80 ? `${p.text.slice(0, 77)}...` : p.text}`,
+          item: [
+            `${p.networks.join(', ') || 'Social media'} post`,
+            `, ${short(p.at)}: ${p.text.length > 80 ? `${p.text.slice(0, 77)}...` : p.text}`,
+          ] as Item,
         })),
       ].sort((a, b) => a.at.getTime() - b.at.getTime());
-      return items.length
-        ? ['Scheduled to go out:', ...items.map((i) => i.line)]
-        : ['Scheduled newsletters and social media posts: none.'];
+      return { label, value: n(items.length), items: items.map((i) => i.item) };
     }
     case 'member-renewals':
-      return d.renewing.length
-        ? [
-            `Membership renewals due: ${d.renewing.length}.`,
-            ...d.renewing
-              .slice(0, 30)
-              .map((m) => `${m.name}, ${m.renewalDueAt ? short(m.renewalDueAt) : ''}.`),
-          ]
-        : ['Membership renewals due: none.'];
+      return {
+        label: 'Membership renewals due',
+        value: n(d.renewing.length),
+        items: d.renewing
+          .slice(0, 30)
+          .map((m) => [m.name, m.renewalDueAt ? `, ${short(m.renewalDueAt)}.` : '.']),
+      };
     case 'social-failed':
-      return [`Failed social media posts: ${d.socialFailed || 'none'}.`];
+      return { label, value: n(d.socialFailed), items: [] };
     case 'members-to-review':
-      return [`Members to review: ${d.toReview || 'none'}.`];
+      return { label, value: n(d.toReview), items: [] };
     case 'unread-messages':
-      return [`Messages to answer: ${d.unread || 'none'}.`];
+      return { label, value: n(d.unread), items: [] };
     case 'drafts':
-      return d.drafts.length
-        ? [`Blog posts in draft: ${d.drafts.length}.`, ...d.drafts.slice(0, 20).map(draftLine)]
-        : ['Blog posts in draft: none.'];
+      return {
+        label,
+        value: n(d.drafts.length),
+        items: d.drafts.slice(0, 20).map((p) => lead(draftLine(p), p.title)),
+      };
     case 'directory': {
       const total = d.ages.length;
-      if (!total) return ['Directory to review: nothing waiting.'];
+      if (!total) return { label, value: null, items: [] };
       const oldest = Math.max(...d.ages);
       const q = d.queue;
       const kinds = [
@@ -522,52 +554,87 @@ export function partLines(key: SummaryPart, d: SummaryData, now: Date): string[]
         [q.pendingClaims.length, 'claim'],
         [q.applications.length, 'membership application'],
       ] as const;
-      return [
-        `Directory to review: ${kinds
-          .filter(([n]) => n)
-          .map(([n, w]) => count(n, w))
-          .join(
-            ', ',
-          )}; oldest ${oldest} days${oldest > MODERATION_TARGET_DAYS ? `, over the ${MODERATION_TARGET_DAYS}-day target` : ''}.`,
-      ];
+      return {
+        label,
+        value: kinds
+          .filter(([k]) => k)
+          .map(([k, w]) => count(k, w))
+          .join(', '),
+        items: [
+          `Oldest waiting ${oldest} days${oldest > MODERATION_TARGET_DAYS ? `, over the ${MODERATION_TARGET_DAYS}-day target` : ''}.`,
+        ],
+      };
     }
     case 'renewals':
-      return d.expiring.length
-        ? [
-            `Listing renewals due this month: ${d.expiring.length}.`,
-            ...d.expiring
-              .slice(0, 20)
-              .map(
-                (o) =>
-                  `${o.name}, ${o.renewalDueAt ? formatDate(o.renewalDueAt) : ''}${o.owners.length ? '' : ' (unclaimed, invite someone to claim it)'}${o.renewalDueAt && daysUntil(o.renewalDueAt, now) < 0 ? ' (overdue)' : ''}`,
-              ),
-          ]
-        : ['Listing renewals due this month: none.'];
+      return {
+        label,
+        value: n(d.expiring.length),
+        items: d.expiring
+          .slice(0, 20)
+          .map((o) => [
+            o.name,
+            `${o.renewalDueAt ? `, ${formatDate(o.renewalDueAt)}` : ''}${o.owners.length ? '' : ' (unclaimed, invite someone to claim it)'}${o.renewalDueAt && daysUntil(o.renewalDueAt, now) < 0 ? ' (overdue)' : ''}.`,
+          ]),
+      };
   }
 }
 
-/** The whole {summary}: each group's heading, then its parts that are switched on. */
+/** The note gathering a group's parts with nothing in them. */
+const EMPTY_NOTE: Record<Group, string> = {
+  week: 'Nothing this week',
+  next: 'Nothing planned',
+  todo: 'All clear',
+};
+
+/** The key figures at the top, as tiles. */
+export function summaryTiles(d: SummaryData) {
+  const regs = d.upcoming.reduce((t, e) => t + e.newThisWeek, 0);
+  return [
+    `= ${d.joined.length} | ${d.joined.length === 1 ? 'new member' : 'new members'}`,
+    `= ${regs} | ${regs === 1 ? 'new registration' : 'new registrations'}`,
+    `= ${todoCount(d)} | ${todoCount(d) === 1 ? 'thing to do' : 'things to do'}`,
+  ];
+}
+
+/**
+ * The whole {summary}, in the line marks of lib/email-outline.ts: the key figures, then each
+ * group's heading with its parts that are switched on (label and figure in bold, one bullet per
+ * item); the parts with nothing in them are gathered in one short note at the end of the group.
+ */
 export function summaryLines(d: SummaryData, on: Set<SummaryPart>, now: Date): string[] {
-  const out: string[] = [];
+  const out: string[] = summaryTiles(d);
   for (const [group, heading] of Object.entries(SUMMARY_GROUPS) as [Group, string][]) {
     const parts = SUMMARY_PARTS.filter((p) => p.group === group && on.has(p.key));
     if (!parts.length) continue;
-    const label =
+    const sub =
       group === 'week'
-        ? `${heading} (${short(d.since)} to ${short(new Date(now.getTime() - 1))})`
+        ? `${short(d.since)} to ${short(new Date(now.getTime() - 1))}`
         : group === 'next'
-          ? `${heading} (to ${short(new Date(d.until.getTime() - 1))})`
-          : heading;
-    out.push(label.toUpperCase());
-    for (const p of parts) out.push(...partLines(p.key, d, now));
+          ? `to ${short(new Date(d.until.getTime() - 1))}`
+          : '';
+    out.push(`# ${heading}${sub ? ` | ${sub}` : ''}`);
+    const empty: string[] = [];
+    for (const p of parts) {
+      const part = partOf(p.key, d, now);
+      if (part.value === null) {
+        empty.push(part.label.charAt(0).toLowerCase() + part.label.slice(1));
+        continue;
+      }
+      out.push(`##${group === 'todo' ? '!' : ''} ${part.label}: ${part.value}`);
+      for (const it of part.items) out.push(typeof it === 'string' ? `- ${it}` : bullet(...it));
+    }
+    if (empty.length) out.push(`~ ${EMPTY_NOTE[group]}: ${empty.join(', ')}.`);
   }
   return out;
 }
 
+const todoCount = (d: SummaryData) =>
+  d.toReview + d.unread + d.drafts.length + d.ages.length + d.socialFailed;
+
 /** The figures in the subject, e.g. "2 new members, 14 new registrations, 6 things to do". */
 export function summaryCounts(d: SummaryData) {
   const regs = d.upcoming.reduce((t, e) => t + e.newThisWeek, 0);
-  const todo = d.toReview + d.unread + d.drafts.length + d.ages.length + d.socialFailed;
+  const todo = todoCount(d);
   return {
     members: newMembersCount(d.joined.length),
     registrations: count(regs, 'new registration'),
