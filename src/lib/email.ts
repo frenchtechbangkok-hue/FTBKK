@@ -46,6 +46,11 @@ export interface EmailMessage {
   replyTo?: string;
   attachments?: EmailAttachment[];
   /**
+   * A calendar invitation (iCalendar text with METHOD:REQUEST, from eventIcs with `invite`):
+   * Outlook and Gmail show the email as a meeting invite and add it to the calendar.
+   */
+  calendarInvite?: string;
+  /**
    * Which email this is, for Reports > Website traffic: the template key ("member.welcome"),
    * "event-<slug>" or "community-<subject>". Links to the site get it as utm_campaign
    * (src/lib/email-links.ts). Empty = "other".
@@ -228,6 +233,7 @@ export const EMAIL_KIND_NAMES: Record<EmailKind, string> = {
  */
 export const BULK_CAMPAIGNS = [
   'event.reminder',
+  'event.join-link',
   'event.feedback',
   'event.cancelled',
   'member.claim',
@@ -353,6 +359,7 @@ function toMime(e: EmailEnv, m: EmailMessage, to: string[]): MimeMessage {
     html,
     text,
     attachments: m.attachments,
+    calendar: m.calendarInvite,
     headers: m.headers,
     tags: { campaign: campaignTag(m.campaign) },
   };
@@ -361,6 +368,28 @@ function toMime(e: EmailEnv, m: EmailMessage, to: string[]): MimeMessage {
 /** Without the provider's key (local dev) the email is logged instead of sent. */
 function logOnly(m: EmailMessage, to: string[]) {
   console.log(`[email:dev] to=${to.join(',')} subject="${m.subject}"\n${renderEmail(m).text}`);
+}
+
+/** Resend has no way to add a text/calendar part: the invitation goes as invite.ics. */
+function resendAttachments(m: EmailMessage) {
+  const files = (m.attachments ?? []).map((a) => ({
+    filename: a.filename,
+    content: a.content,
+    content_type: a.contentType,
+    content_id: a.contentId,
+  }));
+  if (m.calendarInvite) {
+    const bytes = new TextEncoder().encode(m.calendarInvite);
+    let bin = '';
+    for (const b of bytes) bin += String.fromCharCode(b);
+    files.push({
+      filename: 'invite.ics',
+      content: btoa(bin),
+      content_type: 'text/calendar; charset=utf-8; method=REQUEST',
+      content_id: undefined,
+    });
+  }
+  return files.length ? files : undefined;
 }
 
 async function resendSend(e: EmailEnv, m: EmailMessage, to: string[]) {
@@ -377,12 +406,7 @@ async function resendSend(e: EmailEnv, m: EmailMessage, to: string[]) {
       reply_to: m.replyTo,
       headers: m.headers,
       tags: [{ name: 'campaign', value: campaignTag(m.campaign) }],
-      attachments: m.attachments?.map((a) => ({
-        filename: a.filename,
-        content: a.content,
-        content_type: a.contentType,
-        content_id: a.contentId,
-      })),
+      attachments: resendAttachments(m),
     }),
   });
   if (!res.ok) {
@@ -428,7 +452,8 @@ export async function sendEmail(
 
 /**
  * Sends many emails (one per person) in order. Resend: its batch API, 100 per call, which keeps
- * a reminder for a full event under the Worker's subrequest limit; attachments are dropped.
+ * a reminder for a full event under the Worker's subrequest limit; attachments are dropped
+ * (calendar invitations are sent one by one instead).
  * Amazon SES: one call per email at SES_SEND_RATE per second (needs Workers Paid for big sends).
  *
  * `sent` counts the emails handled in order, including the `suppressed` ones skipped because the
@@ -476,6 +501,15 @@ export async function sendEmailBatch(
     return done(true, outgoing.length);
   }
   let n = 0;
+  // Resend's batch API takes no attachments: calendar invitations go one email per call.
+  if (outgoing.some((m) => m.calendarInvite)) {
+    for (const m of outgoing) {
+      const res = await resendSend(e, m, recipients(m));
+      if (!res.ok) return done(false, n, res.error);
+      n += 1;
+    }
+    return done(true, n);
+  }
   for (let i = 0; i < outgoing.length; i += 100) {
     const chunk = outgoing.slice(i, i + 100).map((m) => {
       const { html, text } = renderEmail(m);

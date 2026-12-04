@@ -6,6 +6,7 @@ import { getSettings } from './settings';
 import { sendEventEveEmails } from './event-eve';
 import { runSocialPosts } from './social';
 import { runNewsletters } from './newsletters';
+import { runScheduledEventEmails } from './event-email-send';
 
 /** The daily jobs run at 02:00 UTC = 09:00 Asia/Bangkok. */
 export const DAILY_HOUR_UTC = 2;
@@ -19,7 +20,7 @@ export const isDailyRun = (now: Date) =>
 
 /**
  * Scheduled jobs. The cron fires every 5 minutes (wrangler.jsonc): newsletters and social media
- * posts go out at their time, the rest once a day at 09:00 Bangkok. Each job is isolated so one
+ * posts and scheduled emails to an event's registrants go out at their time, the rest once a day at 09:00 Bangkok. Each job is isolated so one
  * failure doesn't stop the others. Returns whether a newsletter was sent (its web version and
  * the newsletter pages change), so the edge cache is cleared (src/worker.ts).
  */
@@ -27,6 +28,8 @@ export async function runScheduled(_env: Env, now: Date): Promise<boolean> {
   const often: [string, () => Promise<unknown>][] = [
     ['social-posts', () => runSocialPosts(now)],
     ['newsletters', () => runNewsletters(now)],
+    // Emails to an event's registrants scheduled from its "Email registrants" page or event form.
+    ['event-emails', () => runScheduledEventEmails(now)],
   ];
   const daily: [string, () => Promise<unknown>][] = [
     ['event-reminders', () => sendEventReminders(now)],

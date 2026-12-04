@@ -24,6 +24,11 @@ export interface MimeMessage {
   html: string;
   text: string;
   attachments?: MimeAttachment[];
+  /**
+   * A calendar invitation (iCalendar text, METHOD:REQUEST): sent as a text/calendar part next to
+   * the text and HTML, which Outlook and Gmail show as a meeting invite, and as invite.ics.
+   */
+  calendar?: string;
   /** Extra headers (List-Unsubscribe…). */
   headers?: Record<string, string>;
   /** SES message tags, given back in its events (letters, digits, _ and - only). */
@@ -110,9 +115,31 @@ export function buildMime(m: MimeMessage) {
     ['Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64'],
     wrap(base64Utf8(m.html)),
   );
-  let top = multipart('alternative', [textPart, htmlPart]);
+  const calendarPart = m.calendar
+    ? [
+        part(
+          [
+            'Content-Type: text/calendar; charset=UTF-8; method=REQUEST',
+            'Content-Transfer-Encoding: base64',
+          ],
+          wrap(base64Utf8(m.calendar)),
+        ),
+      ]
+    : [];
+  let top = multipart('alternative', [textPart, htmlPart, ...calendarPart]);
   const inline = (m.attachments ?? []).filter((a) => a.contentId);
-  const files = (m.attachments ?? []).filter((a) => !a.contentId);
+  const files = [
+    ...(m.attachments ?? []).filter((a) => !a.contentId),
+    ...(m.calendar
+      ? [
+          {
+            filename: 'invite.ics',
+            content: base64Utf8(m.calendar),
+            contentType: 'application/ics',
+          },
+        ]
+      : []),
+  ];
   if (inline.length) {
     top = multipart('related', [part([top.header], top.body), ...inline.map(attachmentPart)]);
   }

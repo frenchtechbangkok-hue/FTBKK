@@ -137,7 +137,10 @@ export const EventSchema = z
     location: z.enum(['venue', 'online']).default('venue'),
     /** At a venue: the optional link for online streaming. */
     streamUrl: optionalUrl(2000),
-    /** Online: the link to join the webinar (required). */
+    /**
+     * Online: the link to join the webinar. It can come later: registrants are then told it will
+     * follow by email, and the admin picks when to send it once it is added.
+     */
     webinarUrl: optionalUrl(2000),
     capacity: optionalInt,
     /** open = the form, closed = "Registration is closed", none = no registration, just come along. */
@@ -155,10 +158,6 @@ export const EventSchema = z
   .refine((e) => !e.endsAt || e.endsAt > e.startsAt, {
     path: ['endsAt'],
     message: 'The end must be after the start.',
-  })
-  .refine((e) => e.location !== 'online' || e.webinarUrl, {
-    path: ['webinarUrl'],
-    message: 'Enter the link people use to join the online event.',
   })
   .transform(({ registration, location, streamUrl, webinarUrl, ...e }) => {
     const online = location === 'online';

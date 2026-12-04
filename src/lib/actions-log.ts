@@ -224,6 +224,23 @@ export function describeAction(row: LogRow, names: LogNames = emptyNames()): Des
             return P(
               `Emailed ${plural(num(a.recipients), 'person', 'people')} registered for `,
               e,
+              a.joinLink
+                ? ': the link to join'
+                : str(a.subject)
+                  ? `: ${quoted(str(a.subject))}`
+                  : '',
+              a.calendar ? ', with a calendar invitation' : '',
+            );
+          case 'schedule_registrants_email':
+            return P(
+              'Scheduled an email to the people registered for ',
+              e,
+              str(a.subject) ? `: ${quoted(str(a.subject))}` : '',
+            );
+          case 'cancel_scheduled_email':
+            return P(
+              'Called off a scheduled email to the people registered for ',
+              e,
               str(a.subject) ? `: ${quoted(str(a.subject))}` : '',
             );
           case 'registrations_added':

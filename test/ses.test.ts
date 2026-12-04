@@ -89,6 +89,17 @@ describe('buildMime', () => {
       )![1]!;
     expect(fromB64(html)).toBe('<p>Café</p><img src="cid:qr">');
   });
+  it('a calendar invitation: a text/calendar part next to the HTML, and invite.ics', () => {
+    const ics = 'BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nEND:VCALENDAR\r\n';
+    const mime = buildMime({ ...msg('a@example.com'), calendar: ics });
+    expect(mime).toMatch(/multipart\/mixed/);
+    expect(mime).toContain('Content-Type: text/calendar; charset=UTF-8; method=REQUEST');
+    expect(mime).toContain('Content-Disposition: attachment; filename="invite.ics"');
+    const cal = /method=REQUEST\r\nContent-Transfer-Encoding: base64\r\n\r\n([^-]+)/.exec(
+      mime,
+    )![1]!;
+    expect(fromB64(cal)).toBe(ics);
+  });
   it('is a plain alternative without attachments, lines under 78 characters', () => {
     const mime = buildMime({ ...msg('a@example.com'), html: 'x'.repeat(500) });
     expect(mime).not.toMatch(/multipart\/(mixed|related)/);

@@ -124,8 +124,14 @@ uses any more.
   - **At a venue**: venue name, address and map link as before. If the event is also streamed,
     paste the **Link for online streaming** (YouTube, Facebook Live, Zoom…).
   - **Online**: the event is a webinar. Paste the **Link to join online** (Zoom, Google Meet,
-    Teams…); it is required, and there is no venue. The site and emails say "Online" where the
-    venue usually shows.
+    Teams…); there is no venue. The site and emails say "Online" where the venue usually shows.
+    The link can wait: save the event without it and people who register are told the link will
+    follow by email. When you add it later (or change it), the form asks **When you add or change
+    the link, email it to the N people registered**: **Not now**, **Now, when I save**, or **On** a
+    date and time (Bangkok). Tick **Add a calendar invitation** to put the event, with its link, in
+    their Outlook or Gmail calendar. The email goes to everyone registered when it is sent (also
+    people who register after you scheduled it); its words are in Automatic emails > **Link to join
+    an online event**. You can also send or schedule it from **Email registrants** > Link to join.
   - Who sees the link: the people registered get it in their confirmation, seat-freed and reminder
     emails, on their ticket and in the calendar invite. The public event page only says the link
     is in the confirmation email, so it isn't posted for anyone to use. If the event has "No
@@ -432,6 +438,17 @@ uses any more.
   sent is listed on that page, with who sent it and to how many people. If sending stops part way
   (the email service failing), the page lists the addresses not reached: don't send again to the
   whole audience, or the first people get it twice.
+  - **When**: **Now**, or **On** a date and time (Bangkok). A scheduled email goes out within 5
+    minutes of that time, to the people in the audience then. It shows under "Sent" as
+    **Scheduled** with a **Call it off** button until it goes; if it can't go (the event was
+    cancelled, nobody to send to) it shows **Failed** with the reason.
+  - **Add a calendar invitation**: each person also gets a meeting invite. Outlook and Gmail show
+    it with Yes / No / Maybe and put the event in their calendar, with your message as its text and
+    the link to join for an online event. Answers go to the contact address in Settings. Sending
+    a new invitation later (a new time, a new link) updates the same calendar entry. Use **Send me
+    a test** to see it in your own calendar first.
+  - **Link to join** (online events only, at the top): sends the "Link to join an online event"
+    email now or at a set time, with or without the calendar invitation.
 - **Feedback**: at 09:00 the day after a published event (not cancelled ones), everyone who
   was checked in gets an email asking "How was it?" with five one-click buttons (1 = poor to
   5 = excellent). If nobody who registered was checked in (walk-ins don't count), everyone
