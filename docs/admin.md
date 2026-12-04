@@ -779,8 +779,8 @@ tables.
     day-before email of each event; **Send a test** emails them now and shows whether the email
     service accepted it), the **Email the team the day before each event** switch (on by
     default) and the analytics token.
-  - **Weekly summary**: which parts the Monday email to the team shows (see Emails > Weekly
-    summary).
+  - **Weekly summary**: which parts the Monday email to the team shows, with a preview of this
+    week's email (see Emails > Weekly summary).
   - **Membership**: the switches for individual sign-up on the Join page, company membership
     applications and member priority on events.
   - **Event covers**: the cover shown for French Tech Connect, French Tech Talk and
@@ -948,8 +948,15 @@ notifications addresses, in three groups:
 - **To do**: members to review, messages to answer, failed social media posts, blog posts in draft, the directory queue (with
   the oldest item's age against the 5-day target) and listing renewals due this month.
 
+It opens with three key figures (new members, new registrations, things to do). Each group has
+its heading, each part its name and figure in bold with one bullet per member, event or post,
+to-do items with something waiting are marked in red, and the parts with nothing to report are
+gathered in one short grey line at the end of their group ("Nothing this week: events held,
+newsletters sent").
+
 **Settings > Weekly summary** has one switch per part: untick what you don't want (a group with
-nothing left disappears). The words around it (subject, opening sentence, button) are edited here
+nothing left disappears). Below the switches, a preview shows the email as it would go out now,
+with this week's real figures. The words around it (subject, opening sentence, button) are edited here
 in Emails like any other email; `{summary}` is where the parts go and must stay in the text.
 **Send me this week's summary** on that page emails only you the real summary, with today's
 figures and the words in the form (saved or not), to check it before Monday.

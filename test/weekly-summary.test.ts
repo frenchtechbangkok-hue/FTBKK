@@ -119,26 +119,45 @@ describe('weekly summary: the parts', () => {
     );
   });
 
-  it('shows the three groups with every part on', () => {
+  it('shows the key figures, then the three groups with every part on', () => {
     const lines = summaryLines(data, partsOn([]), now);
-    expect(lines.filter((l) => l === l.toUpperCase() && /[A-Z]/.test(l))).toEqual([
-      'THIS WEEK (TUE 17 NOV TO TUE 24 NOV)',
-      'COMING UP (TO TUE 1 DEC)',
-      'TO DO',
+    expect(lines.slice(0, 3)).toEqual([
+      '= 1 | new member',
+      '= 12 | new registrations',
+      '= 7 | things to do',
     ]);
-    expect(lines).toContain('New members: 1.');
-    expect(lines).toContain('Event registrations: 12 new registrations.');
-    expect(lines).toContain('Messages received: 3.');
-    expect(lines).toContain('Members to review: 5.');
-    expect(lines).toContain('Directory to review: nothing waiting.');
+    expect(lines.filter((l) => l.startsWith('# '))).toEqual([
+      '# This week | Tue 17 Nov to Tue 24 Nov',
+      '# Coming up | to Tue 1 Dec',
+      '# To do',
+    ]);
+    expect(lines).toContain('## New members: 1');
+    expect(lines).toContain(
+      '- Camille Martin\t(camille@example.com), CEO, Siam Robotics. Founder or co-founder, heard of us via LinkedIn, joined 18 November 2026.',
+    );
+    expect(lines).toContain('## Event registrations: 12 new registrations');
+    expect(lines).toContain('## Messages received: 3');
+    expect(lines).toContain('##! Members to review: 5');
+    expect(lines).toContain('- Data centres\t(last edited 21 November 2026).');
+  });
+
+  it('gathers the parts with nothing in one note per group', () => {
+    const lines = summaryLines(data, partsOn([]), now);
+    expect(lines).toContain(
+      '~ Nothing this week: events held, blog posts published, newsletters sent, ecosystem listings added or published.',
+    );
+    expect(lines).toContain(
+      '~ All clear: failed social media posts, directory to review, listing renewals due this month.',
+    );
+    expect(lines.some((l) => l.includes('Events held:'))).toBe(false);
   });
 
   it('leaves out the parts switched off, and a group with none left', () => {
     const on = partsOn(['upcoming-events', 'scheduled', 'member-renewals', 'messages']);
     const lines = summaryLines(data, on, now);
-    expect(lines.some((l) => l.startsWith('COMING UP'))).toBe(false);
-    expect(lines).not.toContain('Messages received: 3.');
-    expect(lines).toContain('New members: 1.');
+    expect(lines.some((l) => l.startsWith('# Coming up'))).toBe(false);
+    expect(lines).not.toContain('## Messages received: 3');
+    expect(lines).toContain('## New members: 1');
   });
 
   it('runs on Mondays, Bangkok time', () => {

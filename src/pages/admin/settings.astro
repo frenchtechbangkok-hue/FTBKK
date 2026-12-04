@@ -12,7 +12,8 @@ import PhotoSlot from '../../components/admin/PhotoSlot.astro';
 import { readPhotoSlot } from '../../lib/photo-slots';
 import { COVER_KINDS, DEFAULT_EVENT_COVERS, KIND_NAMES } from '../../lib/event-covers';
 import { GUIDES } from '../../lib/guides';
-import { SUMMARY_GROUPS, SUMMARY_PARTS } from '../../lib/weekly-summary';
+import { SUMMARY_GROUPS, SUMMARY_PARTS, weeklySummaryEmail } from '../../lib/weekly-summary';
+import { renderEmail } from '../../lib/email';
 
 // Site-wide settings, one screen per section (?section=, listed under Settings in the admin menu).
 // Each screen saves only its own fields. The texts shown on public pages are in Website > Page texts
@@ -159,6 +160,16 @@ const INTROS: Record<Section, string> = {
   'social-links':
     'Links to our pages, shown in the site footer. To post an event or a blog post on social media, use Emails and social media > Social media posts.',
 };
+// The weekly summary as it would go out now, with this week's real figures and the saved parts.
+let summaryPreview: { subject: string; html: string } | null = null;
+if (section === 'weekly-summary') {
+  try {
+    const m = await weeklySummaryEmail(new Date());
+    summaryPreview = { subject: m.subject, html: renderEmail({ ...m, to: '' }).html };
+  } catch (e) {
+    console.error('weekly summary preview', e);
+  }
+}
 const str = (k: string) => (values[k] === null || values[k] === undefined ? '' : String(values[k]));
 ---
 
@@ -329,7 +340,7 @@ const str = (k: string) => (values[k] === null || values[k] === undefined ? '' :
         ))}
         <p class="text-sm text-muted">
           <a class="underline" href="/admin/emails/admin.directory-digest">
-            Edit the words of the email and see a preview
+            Edit the words of the email
           </a>
         </p>
       </>
@@ -379,4 +390,25 @@ const str = (k: string) => (values[k] === null || values[k] === undefined ? '' :
   <form id="test-notify" method="post" hidden>
     <input type="hidden" name="intent" value="test-notify" />
   </form>
+  {summaryPreview && (
+    <section class="admin-panel mt-6 max-w-3xl" aria-labelledby="summary-preview">
+      <h2 id="summary-preview" class="text-lg font-semibold">
+        Preview with this week's figures
+      </h2>
+      <p class="mt-1 text-sm text-muted">
+        The email as it would go out now, with the parts saved above. Save to see a change.
+      </p>
+      <p class="mt-3 text-sm">
+        <span class="text-muted">Subject:</span>{' '}
+        <span class="font-semibold">{summaryPreview.subject}</span>
+      </p>
+      <iframe
+        title="Preview of the weekly summary email"
+        srcdoc={summaryPreview.html}
+        sandbox=""
+        loading="lazy"
+        class="mt-3 h-[48rem] w-full rounded-lg border border-line bg-paper"
+      ></iframe>
+    </section>
+  )}
 </AdminLayout>
