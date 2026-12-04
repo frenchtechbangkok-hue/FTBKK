@@ -74,6 +74,35 @@ screen by screen for the team.
   page shows "Online event" or "Also streamed online" and says the link is in the confirmation
   email and on the ticket; only an event with no registration shows the link itself. Structured
   data uses `OnlineEventAttendanceMode` / `MixedEventAttendanceMode`.
+- **Link to join added later**: an online event can be saved without its link. Until the link is
+  set, the confirmation, seat-freed and reminder emails carry a "Link to join: We will email you
+  the link to join before the event." row (`linkToFollowDetails` in `lib/event-online.ts`) and the
+  ticket page says the same. When editing an online event that has people registered, the form
+  shows "When you add or change the link, email it to the N people registered": **Not now** /
+  **Now, when I save** (the default while no link is saved) / **On** a Bangkok date and time, plus
+  "Add a calendar invitation". Nothing is sent unless the saved event has a link. The email is
+  the automatic email **Link to join an online event** (`event.join-link`, editable in Automatic
+  emails, a bulk campaign for Email delivery) with a "Join online" button to the link as it is
+  when the email goes out; it goes to everyone registered at that time, so people who registered
+  before the link was known get it, and so do later registrants of a scheduled send. The same
+  email can be sent or scheduled again from the "Link to join" box of Email registrants.
+- **Scheduled emails and calendar invitations (Email registrants)**: an email to an event's
+  registrants goes **Now** or **On** a Bangkok date and time. A scheduled one is a row of
+  `event_emails` with `status = 'scheduled'` and `send_at` (migration 0054 adds `kind`, `status`,
+  `send_at`, `calendar`, `error`); the cron (every 5 minutes, `runScheduledEventEmails` in
+  `lib/event-email-send.ts`) claims it (scheduled -> sending), reads the audience at that moment
+  and sends it, then marks it sent (with the count) or failed (with the reason; also when the event
+  was cancelled or an online event still has no link). Scheduled emails show under "Sent" with
+  **Call it off**. **Add a calendar invitation** attaches an iCalendar `METHOD:REQUEST` per person
+  (`eventInvite` in `lib/registrations.ts`, `eventIcs` with `invite`): organizer = the contact email
+  in Settings (where Yes / No answers land), the person as attendee (`RSVP=FALSE`), the email's
+  message as the description, the event's link as the place of an online event, the same UID as
+  the confirmation's calendar file and a SEQUENCE one above the invitations already sent, so
+  calendars update one entry. With Amazon SES it is a `text/calendar; method=REQUEST` part next to
+  the HTML plus `invite.ics` (`calendar` in `buildMime`), which Outlook and Gmail show as a meeting
+  invite; Resend gets `invite.ics` as an attachment and sends these emails one by one (its batch
+  API takes no attachments). Actions log: `schedule_registrants_email`, `cancel_scheduled_email`.
+
 - **About**: the community, the board (each card shows the member's French Tech responsibility,
   such as President or Commission lead, instead of their company), "Speakers we've hosted" (everyone who spoke
   at a past event, most recent first), institutional partners, "You can join us" cards and the
@@ -330,7 +359,7 @@ screen by screen for the team.
 - **Email delivery** (`/admin/email-delivery`): emails go through Resend or Amazon SES, picked
   on the page under **Sending service** for each kind of email (`emailKindOf()` in
   `src/lib/email.ts`: automatic emails, bulk automatic emails from the template keys in
-  `BULK_CAMPAIGNS` (`event.reminder`, `event.feedback`, `event.cancelled`, `member.claim`),
+  `BULK_CAMPAIGNS` (`event.reminder`, `event.join-link`, `event.feedback`, `event.cancelled`, `member.claim`),
   community emails from campaigns `community-…` and `event-…`, newsletters from `newsletter-…` or
   `kind: 'newsletter'`). Settings key `emailProvider` holds the automatic emails' service and
   `emailProviders` the bulk, community and newsletter ones (empty = the same as automatic emails), read by `emailProvider(env, kind)` in

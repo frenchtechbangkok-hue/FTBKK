@@ -9,7 +9,7 @@ import { eventBySlug } from '../../../lib/queries';
 import { formatEventDate } from '../../../lib/format';
 import { ticketCode } from '../../../lib/ticket';
 import { guestsLabel } from '../../../lib/registrations';
-import { onlineLink } from '../../../lib/event-online';
+import { LINK_TO_FOLLOW, linkToFollow, onlineLink } from '../../../lib/event-online';
 
 // The ticket to show at the entrance, opened from the confirmation or reminder email.
 const event = await eventBySlug(Astro.params.slug!);
@@ -42,6 +42,7 @@ privatePage(Astro);
         <p class="text-lg font-semibold text-navy">{event.title}</p>
         <p class="mt-1 text-sm text-muted">{formatEventDate(event.startsAt, event.endsAt)}</p>
         {event.venue && <p class="text-sm text-muted">{event.venue}</p>}
+        {valid && linkToFollow(event) && <p class="mt-4 text-sm">{LINK_TO_FOLLOW}</p>}
         {online && (
           <div class="mt-4">
             <Button href={online.url} rel="noopener">

@@ -31,6 +31,8 @@ import { getSettings } from '../../../lib/settings';
 import { eventShareItem } from '../../../lib/social';
 import ShareImage from '../../../components/admin/ShareImage.astro';
 import { sendEventCancelled } from '../../../lib/registrations';
+import { JoinLinkSendSchema } from '../../../lib/event-emails';
+import { deliverEventEmail, queueJoinLinkEmail } from '../../../lib/event-email-send';
 import {
   MAX_FILES_PER_UPLOAD,
   MAX_RECAP_PHOTOS,
@@ -88,6 +90,16 @@ if (!isNew) {
   }
 }
 const settings = await getSettings();
+// People with a seat: an online event offers to email them its link to join when it's added.
+const seated = event
+  ? ((
+      await env.DB.prepare(
+        `SELECT COUNT(*) AS n FROM registrations WHERE event_id = ? AND status IN ('registered', 'attended') AND email IS NOT NULL`,
+      )
+        .bind(event.id)
+        .first<{ n: number }>()
+    )?.n ?? 0)
+  : 0;
 
 const asValues = (e: Event): Record<string, unknown> => ({
   ...e,
@@ -592,6 +604,14 @@ if (bodyTooLarge) {
           types: IMAGE_TYPES,
         });
     if (cover.error) errors.cover = cover.error;
+    // "Email the link to the people registered": now, later or not (only offered when editing).
+    const joinLink = JoinLinkSendSchema.safeParse({
+      when: event && seated > 0 ? values.joinWhen : 'no',
+      sendAt: values.joinSendAt,
+      calendar: values.joinCalendar,
+    });
+    if (!joinLink.success)
+      errors.joinSendAt = fieldErrors(joinLink.error).sendAt ?? 'Check the date.';
     if (parsed.success && !Object.keys(errors).length) {
       const d = parsed.data;
       const slug = await uniqueContentSlug(events, d.slug || slugify(d.title), event?.id);
@@ -627,6 +647,25 @@ if (bodyTooLarge) {
           listed: row.listed,
         },
       );
+      // The link to join, added or changed: email it now or at the chosen time.
+      const send = joinLink.success ? joinLink.data : null;
+      if (event && send && send.when !== 'no' && row.online && row.onlineUrl) {
+        const [saved] = await db.select().from(events).where(eq(events.id, event.id));
+        const queued = await queueJoinLinkEmail(saved!, {
+          when: send.when,
+          sendAt: send.sendAt,
+          calendar: send.calendar,
+          actor,
+        });
+        if (send.when === 'later')
+          return Astro.redirect(`/admin/events/${event.id}/email?scheduled=${queued.id}`);
+        const res = await deliverEventEmail(queued, saved!);
+        return Astro.redirect(
+          res.ok
+            ? `/admin/events/${event.id}/email?sent=${res.delivered}&skipped=${res.suppressed}`
+            : `/admin/events/${event.id}/email`,
+        );
+      }
       return Astro.redirect(`/admin/events/${eventId}?saved=1`);
     }
   }
@@ -840,8 +879,63 @@ const inviteLink =
             value={str('webinarUrl')}
             error={errors.webinarUrl}
             placeholder="https://zoom.us/j/…"
-            hint="Zoom, Google Meet, Teams… Sent to the people registered (confirmation, reminder, ticket); shown on the page only when nobody registers."
+            hint="Zoom, Google Meet, Teams… Can be added later: until then, the confirmation tells people the link will follow by email. Sent to the people registered (confirmation, reminder, ticket); shown on the page only when nobody registers."
           />
+          {event && seated > 0 && (
+            <fieldset class="grid gap-2 rounded-lg bg-surface p-3">
+              <legend class="sr-only">Email the link</legend>
+              <p class="text-sm font-semibold text-ink">
+                When you add or change the link, email it to the {seated}{' '}
+                {seated === 1 ? 'person' : 'people'} registered
+              </p>
+              {[
+                { v: 'no', label: event.onlineUrl ? "Don't email it" : 'Not now' },
+                { v: 'now', label: 'Now, when I save' },
+              ].map((o) => (
+                <label class="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="joinWhen"
+                    value={o.v}
+                    checked={(str('joinWhen') || (event!.onlineUrl ? 'no' : 'now')) === o.v}
+                    class="size-4 accent-brand"
+                  />
+                  {o.label}
+                </label>
+              ))}
+              <label class="flex flex-wrap items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="joinWhen"
+                  value="later"
+                  checked={str('joinWhen') === 'later'}
+                  class="size-4 accent-brand"
+                />
+                On
+                <input
+                  type="datetime-local"
+                  name="joinSendAt"
+                  value={str('joinSendAt')}
+                  aria-label="Date and time to email the link (Bangkok time)"
+                  class="rounded-lg border border-line bg-paper px-2 py-1"
+                  data-pick-later
+                />
+                <span class="text-muted">(Bangkok time)</span>
+              </label>
+              {errors.joinSendAt && <p class="text-sm text-danger">{errors.joinSendAt}</p>}
+              <FormField
+                name="joinCalendar"
+                type="checkbox"
+                label="Add a calendar invitation (the event lands in their Outlook or Gmail calendar)"
+                checked={!!values.joinCalendar}
+              />
+              <p class="text-xs text-muted">
+                It goes to everyone registered when it is sent, including later registrants for a
+                scheduled time. Words: Admin &gt; Automatic emails &gt; Link to join an online
+                event. Also on the Email registrants tab.
+              </p>
+            </fieldset>
+          )}
         </div>
       </div>
     </div>
@@ -1656,6 +1750,13 @@ const inviteLink =
 </script>
 
 <script>
+  // Picking a date to email the link to join selects "On …".
+  document.querySelectorAll<HTMLInputElement>('[data-pick-later]').forEach((input) => {
+    input.addEventListener('input', () => {
+      const radio = input.closest('label')?.querySelector<HTMLInputElement>('input[type=radio]');
+      if (radio) radio.checked = true;
+    });
+  });
   // Recap photos: the arrows move a photo; the order of the hidden fields is the saved order.
   // Speakers and sponsors use the same arrows.
   document

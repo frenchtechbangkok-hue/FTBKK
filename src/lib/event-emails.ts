@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Event, Registration } from '../db/schema';
 import type { EmailMessage } from './email';
 import { optionalUrl } from './forms';
+import { fromLocalInput } from './admin';
 import { eventDetails, myDataUrl, siteUrl } from './registrations';
 
 /** Who an admin message goes to, and which registration statuses that covers. */
@@ -29,6 +30,29 @@ export const AUDIENCES = {
 export type Audience = keyof typeof AUDIENCES;
 export const AUDIENCE_KEYS = Object.keys(AUDIENCES) as [Audience, ...Audience[]];
 
+/**
+ * When an email goes out: now, or at a Bangkok date and time (the cron sends it within 5
+ * minutes). `sendAt` is checked against the clock when the form is read, never at module load.
+ */
+const sendTiming = {
+  when: z.enum(['now', 'later']).default('now'),
+  sendAt: z
+    .string()
+    .trim()
+    .optional()
+    .default('')
+    .refine((s) => !s || /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s), 'Enter a date and time.')
+    .transform((s) => (s ? fromLocalInput(s) : null)),
+  /** Add a calendar invitation (Outlook, Gmail: a meeting invite with Yes / No / Maybe). */
+  calendar: z.boolean().optional().default(false),
+};
+const laterNeedsTime = <T extends { when: 'now' | 'later'; sendAt: Date | null }>(d: T) =>
+  d.when === 'now' || (d.sendAt !== null && d.sendAt.getTime() > Date.now());
+const laterMessage = {
+  path: ['sendAt'],
+  error: 'Choose a date and time in the future (Bangkok time).',
+};
+
 export const EventEmailSchema = z
   .object({
     audience: z.enum(AUDIENCE_KEYS, { error: 'Choose who gets the email.' }),
@@ -36,7 +60,9 @@ export const EventEmailSchema = z
     body: z.string().trim().min(10, 'Write the message.').max(10000),
     actionLabel: z.string().trim().max(60).optional().default(''),
     actionUrl: optionalUrl(500),
+    ...sendTiming,
   })
+  .refine(laterNeedsTime, laterMessage)
   .refine((d) => !d.actionLabel || d.actionUrl, {
     path: ['actionUrl'],
     message: 'Add the link for the button, or remove its label.',
@@ -46,6 +72,23 @@ export const EventEmailSchema = z
     message: 'Give the button a label.',
   });
 export type EventEmailInput = z.infer<typeof EventEmailSchema>;
+
+/**
+ * The "Link to join" email of an online event: when to send it (now, later or not at all) and
+ * whether a calendar invitation goes with it. Read from the event form (`joinLink…` fields) and
+ * from the "Email registrants" page.
+ */
+export const JoinLinkSendSchema = z
+  .object({
+    when: z.enum(['no', 'now', 'later']).default('no'),
+    sendAt: sendTiming.sendAt,
+    calendar: sendTiming.calendar,
+  })
+  .refine((d) => d.when !== 'later' || (d.sendAt !== null && d.sendAt.getTime() > Date.now()), {
+    path: ['sendAt'],
+    error: laterMessage.error,
+  });
+export type JoinLinkSend = z.infer<typeof JoinLinkSendSchema>;
 
 /**
  * Plain text -> paragraphs: blank lines separate them; single line breaks (an address, a list)
@@ -111,7 +154,11 @@ export function eventBroadcast(
   e: Pick<Event, 'title' | 'slug' | 'startsAt' | 'endsAt' | 'venue' | 'address'>,
   to: { name: string; email: string; token?: string },
   m: Pick<EventEmailInput, 'subject' | 'body' | 'actionLabel' | 'actionUrl'>,
-  opts: { replyTo?: string } = {},
+  opts: {
+    replyTo?: string;
+    /** A calendar invitation for this person (eventInvite in registrations.ts). */
+    calendarInvite?: string;
+  } = {},
 ): EmailMessage {
   return {
     to: to.email,
@@ -124,5 +171,6 @@ export function eventBroadcast(
     replyTo: opts.replyTo,
     dataUrl: to.token ? myDataUrl(to.token) : undefined,
     campaign: `event-${e.slug}`,
+    calendarInvite: opts.calendarInvite,
   };
 }

@@ -27,7 +27,7 @@ import { clientIp, fieldErrors, formToObject } from '../../../lib/forms';
 import { verifyTurnstile } from '../../../lib/turnstile';
 import { rateLimit } from '../../../lib/ratelimit';
 import { getSettings } from '../../../lib/settings';
-import { onlineLink, onlineLinkIsPublic } from '../../../lib/event-online';
+import { linkToFollow, onlineLink, onlineLinkIsPublic } from '../../../lib/event-online';
 import { eventCover } from '../../../lib/event-covers';
 import { eventShareSpec, shareFingerprint, shareImageFor } from '../../../lib/share';
 import {
@@ -348,6 +348,14 @@ if (isPost || invite || previewToken) privatePage(Astro);
                       confirmation email{event.noCheckIn ? '' : ' and on your ticket'}.
                     </span>
                   )}
+                  {linkToFollow(event) &&
+                    !event.noRegistration &&
+                    upcoming &&
+                    event.status !== 'cancelled' && (
+                      <span class="block text-sm text-muted">
+                        The link to join will be emailed to everyone registered before the event.
+                      </span>
+                    )}
                 </dd>
               </div>
             )}

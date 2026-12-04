@@ -183,12 +183,34 @@ export const eventEmails = sqliteTable(
     body: text('body').notNull(),
     actionLabel: text('action_label'),
     actionUrl: text('action_url'),
-    /** How many emails went out. */
+    /** How many emails went out (0 while scheduled). */
     recipients: integer('recipients').notNull(),
+    /** Who wrote or scheduled it. */
     sentBy: text('sent_by').notNull(),
     createdAt: createdAt(),
+    /**
+     * message = the admin's own words; join-link = the "Link to join" email of an online event
+     * (Admin > Automatic emails > event.join-link), with a "Join online" button to the event's
+     * link as it is when the email goes out.
+     */
+    kind: text('kind', { enum: ['message', 'join-link'] })
+      .notNull()
+      .default('message'),
+    /** scheduled = waits for sendAt (the cron sends it); sending; sent; failed; cancelled. */
+    status: text('status', { enum: ['scheduled', 'sending', 'sent', 'failed', 'cancelled'] })
+      .notNull()
+      .default('sent'),
+    /** When a scheduled email goes out (null = sent straight away, at createdAt). */
+    sendAt: ts('send_at'),
+    /** Adds a calendar invitation (Outlook, Gmail, Apple: "Add to calendar" / Yes, No, Maybe). */
+    calendar: integer('calendar', { mode: 'boolean' }).notNull().default(false),
+    /** Why a scheduled email failed. */
+    error: text('error'),
   },
-  (t) => [index('event_emails_event').on(t.eventId)],
+  (t) => [
+    index('event_emails_event').on(t.eventId),
+    index('event_emails_due').on(t.status, t.sendAt),
+  ],
 );
 
 /**

@@ -6,7 +6,7 @@ import { email } from './forms';
 import { DAY_MS } from './lifecycle';
 import { formatEventDate } from './format';
 import { eventIcs } from './ics';
-import { onlineLink } from './event-online';
+import { linkToFollowDetails, onlineLink } from './event-online';
 import { sendEmail, sendEmailBatch, type EmailMessage } from './email';
 import { randomToken } from './tokens';
 import { myDataPath } from './privacy';
@@ -478,7 +478,11 @@ export async function sendConfirmation(
     campaign: w.campaign,
     paragraphs: w.paragraphs,
     bodyHtml: w.bodyHtml,
-    details: [...eventDetails(e, r.guests), ...sp.details],
+    details: [
+      ...eventDetails(e, r.guests),
+      ...(waitlist ? [] : linkToFollowDetails(e)),
+      ...sp.details,
+    ],
     logos: sp.logos,
     // The online link is for people with a seat, not the waitlist.
     action: waitlist ? undefined : eventAction(e, map, w.buttonLabel),
@@ -503,7 +507,7 @@ export async function sendPromotion(e: Event, r: RegistrationRow) {
     campaign: w.campaign,
     paragraphs: w.paragraphs,
     bodyHtml: w.bodyHtml,
-    details: [...eventDetails(e, r.guests), ...sp.details],
+    details: [...eventDetails(e, r.guests), ...linkToFollowDetails(e), ...sp.details],
     logos: sp.logos,
     action: eventAction(e, null),
     links: [
@@ -532,7 +536,7 @@ export function reminderEmail(
     campaign: w.campaign,
     paragraphs: w.paragraphs,
     bodyHtml: w.bodyHtml,
-    details: [...eventDetails(e, r.guests), ...sp.details],
+    details: [...eventDetails(e, r.guests), ...linkToFollowDetails(e), ...sp.details],
     logos: sp.logos,
     action: eventAction(e, map, w.buttonLabel),
     links: [
@@ -544,6 +548,75 @@ export function reminderEmail(
       },
     ],
     dataUrl: myDataUrl(r.token),
+  };
+}
+
+/** Who a calendar invitation is from, and its place in the event's series of invitations. */
+export interface InviteFrom {
+  organizer: { name: string; email: string };
+  /** 1 for the first invitation of the event, then up by one, so a new one updates the old. */
+  sequence: number;
+}
+
+/**
+ * A calendar invitation for one person (METHOD:REQUEST, iCalendar text): Outlook and Gmail show
+ * it as a meeting invite and put the event in their calendar. `text` is the email's message.
+ */
+export function eventInvite(
+  e: Event,
+  to: { name: string; email: string },
+  from: InviteFrom,
+  text?: string,
+) {
+  return eventIcs({
+    ...e,
+    url: siteUrl(`/events/${e.slug}`),
+    invite: {
+      organizer: from.organizer,
+      attendee: to,
+      sequence: from.sequence,
+      text: text?.trim() || undefined,
+    },
+  });
+}
+
+/**
+ * The "Link to join" email of an online event: the words of Admin > Automatic emails >
+ * event.join-link and a "Join online" button to the event's link as it is now. Null when the
+ * event has no link (nothing to send yet).
+ */
+export function joinLinkEmail(
+  e: Event,
+  r: { name: string; email: string; token?: string; guests?: number },
+  sp: EmailSponsors = NO_SPONSORS,
+  text: EmailText | null = null,
+  invite?: InviteFrom,
+): EmailMessage | null {
+  const link = onlineLink(e);
+  if (!link) return null;
+  const w = applyTemplate(EMAIL_TEMPLATES['event.join-link'], text, eventVars(e, r.name));
+  return {
+    to: r.email,
+    subject: w.subject,
+    campaign: w.campaign,
+    paragraphs: w.paragraphs,
+    bodyHtml: w.bodyHtml,
+    details: [...eventDetails(e, r.guests), ...sp.details],
+    logos: sp.logos,
+    action: { label: w.buttonLabel || link.label, url: link.url },
+    links: [
+      { label: 'Event page', url: siteUrl(`/events/${e.slug}`) },
+      ...(r.token
+        ? [
+            {
+              label: "Can't come any more? Cancel",
+              url: siteUrl(`/events/${e.slug}/cancel?token=${r.token}`),
+            },
+          ]
+        : []),
+    ],
+    calendarInvite: invite ? eventInvite(e, r, invite, w.paragraphs.join('\n\n')) : undefined,
+    dataUrl: r.token ? myDataUrl(r.token) : undefined,
   };
 }
 

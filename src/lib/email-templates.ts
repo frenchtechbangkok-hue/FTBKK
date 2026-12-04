@@ -153,6 +153,7 @@ export type TemplateKey =
   | 'registration.waitlist'
   | 'registration.promoted'
   | 'event.reminder'
+  | 'event.join-link'
   | 'event.cancelled'
   | 'event.feedback'
   | 'newsletter.confirm'
@@ -272,6 +273,32 @@ export const EMAIL_TEMPLATES: Record<TemplateKey, EmailTemplateDef> = {
       buttonUrl: 'https://maps.google.com',
       links: [
         { label: 'Show my ticket', url: `${sampleEventUrl}/ticket` },
+        { label: "Can't come any more? Cancel", url: `${sampleEventUrl}/cancel` },
+      ],
+      dataUrl: sampleDataUrl,
+    },
+  },
+  'event.join-link': {
+    label: 'Link to join an online event',
+    group: 'Events',
+    audience: 'Everyone registered',
+    trigger:
+      'When an admin adds the link of an online event later and picks when to send it (now or at a set time), or from the event\'s "Email registrants" page',
+    subject: 'Your link to join {event}',
+    body: 'Hi {name}, {event} is coming up on {date}.\n\nHere is your link to join online: keep this email and use the button below when it is time. See you online!',
+    buttonLabel: 'Join online',
+    buttonNote: "Opens the event's link to join online, as it is when the email goes out.",
+    placeholders: [P.name, P.event, P.date],
+    added:
+      'Date, hosts and sponsors with their logos, the calendar invitation when ticked, links to the event page and to cancel, and the "Manage or delete my data" link.',
+    preview: {
+      details: [
+        ['When', `${SAMPLE_DATE} (Bangkok time)`],
+        ['Where', 'Online'],
+      ],
+      buttonUrl: 'https://zoom.us/j/123456789',
+      links: [
+        { label: 'Event page', url: sampleEventUrl },
         { label: "Can't come any more? Cancel", url: `${sampleEventUrl}/cancel` },
       ],
       dataUrl: sampleDataUrl,
