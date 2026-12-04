@@ -29,6 +29,7 @@ import { rateLimit } from '../../../lib/ratelimit';
 import { getSettings } from '../../../lib/settings';
 import { linkToFollow, onlineLink, onlineLinkIsPublic } from '../../../lib/event-online';
 import { eventCover } from '../../../lib/event-covers';
+import { seriesOf, seriesPath } from '../../../lib/event-series';
 import { eventShareSpec, shareFingerprint, shareImageFor } from '../../../lib/share';
 import {
   MemberRegisterSchema,
@@ -86,6 +87,17 @@ const now = new Date();
 let state = registrationState(event, await countTaken(event.id), now, {
   memberPriority: settings.memberPriority,
 });
+
+// Part of a series with a combined registration (lib/event-series.ts): offered next to the form.
+const series = upcoming && !event.inviteOnly && !preview ? await seriesOf(event, now) : null;
+const seriesCount = series?.events.length ?? 0;
+const seriesOffer =
+  series && series.events.some((e) => e.id === event.id)
+    ? {
+        href: seriesPath(series.name),
+        what: seriesCount === 2 ? 'both events' : `all ${seriesCount} events`,
+      }
+    : null;
 
 const isPost = Astro.request.method === 'POST';
 // Private events: only people holding the invitation link (?invite=) can register.
@@ -422,17 +434,30 @@ if (isPost || invite || previewToken) privatePage(Astro);
             </p>
           </div>
         ) : upcoming ? (
-          <RegistrationForm
-            event={event}
-            invite={event.inviteOnly ? invite : undefined}
-            preview={preview}
-            state={state}
-            membersOnly={membersOnly}
-            step={step}
-            errors={errors}
-            values={values}
-            result={result}
-          />
+          <>
+            {seriesOffer && !result && (
+              <div class="mb-4 rounded-card bg-surface p-5">
+                <p class="font-semibold text-navy">Part of the {event.series} series</p>
+                <p class="mt-1 text-sm text-muted">
+                  Coming to {seriesOffer.what}? One registration does it.
+                </p>
+                <Button href={seriesOffer.href} variant="secondary" class="mt-3">
+                  Register for {seriesOffer.what}
+                </Button>
+              </div>
+            )}
+            <RegistrationForm
+              event={event}
+              invite={event.inviteOnly ? invite : undefined}
+              preview={preview}
+              state={state}
+              membersOnly={membersOnly}
+              step={step}
+              errors={errors}
+              values={values}
+              result={result}
+            />
+          </>
         ) : (
           <div class="rounded-card bg-surface p-6">
             <p class="font-semibold text-navy">This event has passed.</p>

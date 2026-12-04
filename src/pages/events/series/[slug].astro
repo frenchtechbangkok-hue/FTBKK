@@ -1,0 +1,213 @@
+---
+import { privatePage } from '../../../lib/edge-cache';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import PageHero from '../../../components/PageHero.astro';
+import EventCard from '../../../components/EventCard.astro';
+import RegistrationForm from '../../../components/RegistrationForm.astro';
+import { formatEventDate } from '../../../lib/format';
+import { clientIp, fieldErrors, formToObject } from '../../../lib/forms';
+import { verifyTurnstile } from '../../../lib/turnstile';
+import { rateLimit } from '../../../lib/ratelimit';
+import { getSettings } from '../../../lib/settings';
+import {
+  MemberRegisterSchema,
+  RegisterSchema,
+  countTaken,
+  registrationState,
+  type RegistrationState,
+} from '../../../lib/registrations';
+import {
+  MemberSignupSchema,
+  inviteForEvent,
+  knownNonMember,
+  memberByEmail,
+  memberRegistration,
+  requestMembership,
+  signupInput,
+} from '../../../lib/members';
+import {
+  registerForAll,
+  seriesBySlug,
+  seriesLabel,
+  seriesPath,
+  type SeriesOutcome,
+} from '../../../lib/event-series';
+
+// One registration for every coming event of a series (lib/event-series.ts): the same steps as
+// an event page's registration box, and each event then gets its own registration and emails.
+const now = new Date();
+const series = await seriesBySlug((Astro.params.slug ?? '').slice(0, 100), now);
+if (!series) return Astro.rewrite('/404');
+const settings = await getSettings();
+const states = await Promise.all(
+  series.events.map(async (e) =>
+    registrationState(e, await countTaken(e.id), now, { memberPriority: settings.memberPriority }),
+  ),
+);
+const openEvents = series.events.filter((_e, i) => states[i]!.open);
+const count = series.events.length;
+const what = count === 2 ? 'both events' : `all ${count} events`;
+const label = seriesLabel(series);
+// The form's state: open while at least one event takes registrations (the closed ones are
+// skipped and said so); full only when every open one is (then everyone joins the waitlists).
+const state: RegistrationState = {
+  capacity: null,
+  spotsLeft: null,
+  full: openEvents.length > 0 && openEvents.every((e) => states[series.events.indexOf(e)]!.full),
+  ...(openEvents.length ? { open: true } : { open: false, reason: 'closed' as const }),
+};
+const action = `${seriesPath(series.name)}#register`;
+const membersOnly = settings.memberSignupOpen;
+
+let step: 'email' | 'join' = 'email';
+let errors: Record<string, string> = {};
+let values: Record<string, unknown> = {};
+let result: { status: 'registered' | 'joined' | 'invited'; email: string } | null = null;
+let outcomes: SeriesOutcome[] | null = null;
+const isPost = Astro.request.method === 'POST';
+if (isPost && openEvents.length) {
+  const form = await Astro.request.formData();
+  values = formToObject(form, ['interests']);
+  const ip = clientIp(Astro.request);
+  const human = () => verifyTurnstile(form.get('cf-turnstile-response') as string, ip);
+  const register = async (data: Parameters<typeof registerForAll>[1]) => {
+    outcomes = await registerForAll(openEvents, data, {
+      memberPriority: settings.memberPriority,
+      now,
+    });
+    result = { status: 'registered', email: data.email };
+  };
+  // Newcomers and past attendees get one email whose link registers them for every event.
+  const anchor = openEvents[0]!;
+  const joinSeries = { slug: series.slug, label };
+  const suspended = `This membership is suspended. Write to us at ${settings.contactEmail} if you think this is a mistake.`;
+  if (!membersOnly) {
+    const parsed = RegisterSchema.safeParse(values);
+    if (!parsed.success) errors = fieldErrors(parsed.error);
+    else if (!(await human())) errors.form = 'The anti-spam check failed. Please try again.';
+    else if (!(await rateLimit(`register:${ip}`, 10, 3600)))
+      errors.form = 'Too many registrations from your connection. Please try again later.';
+    else await register(parsed.data);
+  } else if (form.get('step') === 'join') {
+    step = 'join';
+    const extra = MemberRegisterSchema.pick({
+      note: true,
+      guests: true,
+      photoConsent: true,
+    }).safeParse(values);
+    const parsed = MemberSignupSchema.safeParse(signupInput(values));
+    if (!parsed.success || !extra.success)
+      errors = {
+        ...(parsed.success ? {} : fieldErrors(parsed.error)),
+        ...(extra.success ? {} : fieldErrors(extra.error)),
+      };
+    else if (!(await human())) errors.form = 'The anti-spam check failed. Please try again.';
+    else if (
+      !(await rateLimit(`member:${ip}`, 5, 3600)) ||
+      !(await rateLimit(`member:${parsed.data.email}`, 3, 86400))
+    )
+      errors.form = 'Too many sign-ups from here. Please try again later.';
+    else {
+      const existing = await memberByEmail(parsed.data.email);
+      if (existing?.status === 'active')
+        await register(memberRegistration(existing, extra.data.note, extra.data.guests));
+      else if (existing?.status === 'suspended') errors.form = suspended;
+      else {
+        await requestMembership(parsed.data, now, {
+          event: anchor,
+          note: extra.data.note,
+          guests: extra.data.guests,
+          series: joinSeries,
+        });
+        result = { status: 'joined', email: parsed.data.email };
+      }
+    }
+  } else {
+    const parsed = MemberRegisterSchema.safeParse(values);
+    if (!parsed.success) errors = fieldErrors(parsed.error);
+    else if (!(await human())) errors.form = 'The anti-spam check failed. Please try again.';
+    else if (!(await rateLimit(`register:${ip}`, 10, 3600)))
+      errors.form = 'Too many registrations from your connection. Please try again later.';
+    else {
+      const m = await memberByEmail(parsed.data.email);
+      const known =
+        m?.status === 'active' || m?.status === 'suspended'
+          ? null
+          : await knownNonMember(parsed.data.email);
+      if (m?.status === 'active')
+        await register(memberRegistration(m, parsed.data.note, parsed.data.guests));
+      else if (m?.status === 'suspended') errors.form = suspended;
+      else if (known) {
+        if (!(await rateLimit(`member:${parsed.data.email}`, 3, 86400)))
+          errors.form = 'Too many requests for this email. Please try again tomorrow.';
+        else {
+          await inviteForEvent(
+            known,
+            parsed.data.email,
+            anchor,
+            now,
+            parsed.data.guests,
+            joinSeries,
+          );
+          result = { status: 'invited', email: parsed.data.email };
+        }
+      } else {
+        step = 'join';
+        values = { ...parsed.data, photoConsent: true };
+      }
+    }
+  }
+}
+const outcomeRows = (outcomes as SeriesOutcome[] | null)?.map((o) => ({
+  title: o.event.title,
+  slug: o.event.slug,
+  status: o.outcome.status,
+}));
+const title = `${series.name}: one registration for ${what}`;
+const description = `Register once for ${label}: ${series.events
+  .map((e) => formatEventDate(e.startsAt, e.endsAt))
+  .join(' and ')}. Free for members of La French Tech Bangkok.`;
+// Kept at Cloudflare's edge except in this case (lib/edge-cache.ts).
+if (isPost) privatePage(Astro);
+---
+
+<BaseLayout title={title} description={description}>
+  <PageHero
+    eyebrow={series.name}
+    title={`One registration, ${count === 2 ? 'two' : count} events`}
+    intro={`Register once and you're registered for ${what} of the ${series.name} series. Each event then sends you its own confirmation, calendar invitation and reminder.`}
+  />
+  <div class="container-page grid gap-10 py-12 md:grid-cols-5">
+    <div class="md:col-span-3">
+      <h2 class="text-2xl">The events</h2>
+      <div class="mt-6 grid gap-6 sm:grid-cols-2">
+        {series.events.map((e) => (
+          <EventCard event={e} />
+        ))}
+      </div>
+      <p class="mt-6 text-sm text-muted">
+        Only coming to one of them? Register on that event's page instead.
+      </p>
+    </div>
+    <aside class="self-start md:sticky md:top-24 md:col-span-2">
+      <RegistrationForm
+        event={series.events[0]!}
+        state={state}
+        membersOnly={membersOnly}
+        step={step}
+        errors={errors}
+        values={values}
+        result={result}
+        outcomes={outcomeRows}
+        series={{ action, what }}
+      />
+      <p class="mt-4 text-sm text-muted">
+        Everyone at La French Tech Bangkok events follows our{' '}
+        <a href="/code-of-conduct" class="text-accent underline">
+          code of conduct
+        </a>
+        .
+      </p>
+    </aside>
+  </div>
+</BaseLayout>
