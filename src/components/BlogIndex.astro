@@ -42,18 +42,19 @@ const featuredCover = featured ? mediaUrl(featured.coverKey) : null;
   {featured && (
     <a
       href={`/blog/${featured.slug}`}
-      class="group mt-10 grid overflow-hidden rounded-card border border-line bg-paper no-underline shadow-card transition hover:-translate-y-0.5 md:grid-cols-2"
+      class="group mt-10 grid overflow-hidden rounded-card border border-line bg-paper no-underline shadow-card transition hover:-translate-y-0.5 md:grid-cols-5"
     >
-      <div class="aspect-[16/9] bg-surface md:aspect-auto">
+      <!-- The cover keeps the post page's 16:9 at every width, so its text is never cut off. -->
+      <div class="aspect-[16/9] bg-surface md:col-span-3 md:self-center">
         {featuredCover && (
           <img src={featuredCover} alt="" class="size-full object-cover" fetchpriority="high" />
         )}
       </div>
-      <div class="flex flex-col justify-center gap-3 p-6 md:p-10">
+      <div class="flex flex-col justify-center gap-3 p-6 md:col-span-2 md:p-8 lg:p-10">
         <p class="text-xs font-semibold tracking-[0.15em] text-brand uppercase">
           Latest article{cats.get(featured.id)?.[0] && ` · ${cats.get(featured.id)![0]}`}
         </p>
-        <h2 class="text-2xl leading-tight group-hover:text-brand md:text-3xl">{featured.title}</h2>
+        <h2 class="text-2xl leading-tight group-hover:text-brand lg:text-3xl">{featured.title}</h2>
         {featured.excerpt && <p class="line-clamp-3 text-muted">{featured.excerpt}</p>}
         <p class="mt-2 text-sm text-muted">
           {featured.authorName && <span>{featured.authorName} · </span>}
