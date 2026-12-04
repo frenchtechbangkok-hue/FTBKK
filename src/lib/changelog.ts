@@ -20,6 +20,13 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
+    version: '26.12.07',
+    date: '2026-12-04',
+    title: 'Newsletters with a long subject send again',
+    summary:
+      'A newsletter whose subject made a long web address stayed "Scheduled" and never went out (the database refused the check for a free address); that check now works for any length.',
+  },
+  {
     version: '26.12.06',
     date: '2026-12-04',
     pr: 156,

@@ -269,7 +269,10 @@ async function freeSlug(n: Newsletter) {
       await getDb()
         .select({ slug: newsletters.slug })
         .from(newsletters)
-        .where(sql`${newsletters.slug} = ${base} OR ${newsletters.slug} LIKE ${`${base}-%`}`)
+        // No LIKE: D1 refuses LIKE patterns over 50 bytes, which a long subject reaches.
+        .where(
+          sql`${newsletters.slug} = ${base} OR substr(${newsletters.slug}, 1, ${base.length + 1}) = ${`${base}-`}`,
+        )
     ).map((r) => r.slug),
   );
   taken.add('unsubscribe'); // /newsletters/unsubscribe is a page of its own
