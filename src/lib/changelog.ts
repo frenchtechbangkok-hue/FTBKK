@@ -22,6 +22,7 @@ export const RELEASES: Release[] = [
   {
     version: '26.12.04',
     date: '2026-12-04',
+    pr: 154,
     title: 'Join link later and calendar invitations',
     summary:
       'An online event can be saved before its link to join is known (the confirmation then says the link will follow by email); when the link is added, admins choose to email it to everyone registered now or at a set time, and the Email registrants tab can schedule any email and add a calendar invitation that Outlook and Gmail show as a meeting invite.',
