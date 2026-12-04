@@ -16,7 +16,7 @@ The website of La French Tech Bangkok, live at https://french-tech-bangkok.com s
   a venue (optionally streamed) or online with a link to join sent to registrants (it can be
   added later and emailed now or at a set time); emails to registrants sent now or scheduled, with
   an optional calendar invitation (Outlook, Gmail); QR
-  tickets, reminders, feedback emails, speakers (from People or any contact tagged Speaker, with
+  tickets (none for online events: their confirmation shows the cover instead), reminders, feedback emails, speakers (from People or any contact tagged Speaker, with
   their photo),
   sponsors and recaps (with attendance, companies
   and feedback figures). The team gets an email the day before each event (key figures, what

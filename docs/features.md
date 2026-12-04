@@ -72,8 +72,15 @@ screen by screen for the team.
   online event; "Watch the live stream" link for a streamed one), the ticket page and the calendar
   invite (the link is the location of an online event). The waitlist email has no link. The event
   page shows "Online event" or "Also streamed online" and says the link is in the confirmation
-  email and on the ticket; only an event with no registration shows the link itself. Structured
+  email (and on the ticket for a streamed one); only an event with no registration shows the link itself. Structured
   data uses `OnlineEventAttendanceMode` / `MixedEventAttendanceMode`.
+- **No ticket for online events**: nobody checks people in at a webinar, so an online event's
+  confirmation and seat-freed emails have no "Your ticket" QR code; they show the event's cover
+  (its own, else the default for its type, linked to the event page) where the ticket would be.
+  The reminder has no "Show my ticket" link, the event page and the member page don't mention a
+  ticket, and the ticket page of an online event is titled "Your place" with the event, the link
+  to join and the name, without QR code (`hasTicket` and `onlineCover` in `lib/registrations.ts`,
+  `cover` in `EmailMessage`).
 - **Link to join added later**: an online event can be saved without its link. Until the link is
   set, the confirmation, seat-freed and reminder emails carry a "Link to join: We will email you
   the link to join before the event." row (`linkToFollowDetails` in `lib/event-online.ts`) and the

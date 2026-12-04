@@ -12,6 +12,8 @@ import { randomToken } from './tokens';
 import { myDataPath } from './privacy';
 import { qrPng, ticketCode } from './ticket';
 import { sponsorsForEvent } from './queries';
+import { getSettings } from './settings';
+import { eventCover } from './event-covers';
 import { emailLogos, showSponsor, sponsorDetails } from './sponsors';
 import {
   EMAIL_TEMPLATES,
@@ -441,6 +443,22 @@ function streamLink(e: Event) {
   return link ? [link] : [];
 }
 
+/**
+ * Whether an event's emails carry a ticket (QR code, "Show my ticket"): not at an online event
+ * (nobody to show it to) nor at one with no check-in at the door.
+ */
+export const hasTicket = (e: Pick<Event, 'online' | 'noCheckIn'>) => !e.online && !e.noCheckIn;
+
+/**
+ * An online event's cover, shown in its confirmation where the ticket would be, as a reminder of
+ * the event (its own cover, else the default for its type). Null at a venue or without a cover.
+ */
+async function onlineCover(e: Event): Promise<EmailMessage['cover']> {
+  if (!e.online) return undefined;
+  const src = eventCover(e, (await getSettings()).eventCovers);
+  return src ? { src: siteUrl(src), alt: e.title, url: siteUrl(`/events/${e.slug}`) } : undefined;
+}
+
 const ticketUrl = (e: Event, token: string) => siteUrl(`/events/${e.slug}/ticket?token=${token}`);
 
 /** The ticket block and its inline QR code for a confirmation email. */
@@ -465,8 +483,9 @@ export async function sendConfirmation(
   const cancelUrl = siteUrl(`/events/${e.slug}/cancel?token=${r.token}`);
   const map = mapLink(e);
   const waitlist = r.status === 'waitlist';
-  // A "no check-in" event has no ticket to show at the door: no QR code.
-  const t = waitlist || e.noCheckIn ? null : await ticket(e, r.token);
+  // An online event or a "no check-in" one has no ticket to show at the door: no QR code.
+  const t = waitlist || !hasTicket(e) ? null : await ticket(e, r.token);
+  const cover = waitlist ? undefined : await onlineCover(e);
   const sp = await emailSponsors(e.id);
   const w = await renderTemplate(
     waitlist ? 'registration.waitlist' : 'registration.confirmed',
@@ -492,13 +511,15 @@ export async function sendConfirmation(
       { label: waitlist ? 'Leave the waitlist' : "Can't come? Cancel", url: cancelUrl },
     ],
     ticket: t?.ticket,
+    cover,
     attachments: waitlist ? undefined : [icsAttachment(e), ...(t ? [t.attachment] : [])],
     dataUrl: myDataUrl(r.token),
   });
 }
 
 export async function sendPromotion(e: Event, r: RegistrationRow) {
-  const t = e.noCheckIn ? null : await ticket(e, r.token);
+  const t = hasTicket(e) ? await ticket(e, r.token) : null;
+  const cover = await onlineCover(e);
   const sp = await emailSponsors(e.id);
   const w = await renderTemplate('registration.promoted', eventVars(e, r.name));
   await sendEmail({
@@ -516,6 +537,7 @@ export async function sendPromotion(e: Event, r: RegistrationRow) {
       { label: 'Cancel', url: siteUrl(`/events/${e.slug}/cancel?token=${r.token}`) },
     ],
     ticket: t?.ticket,
+    cover,
     attachments: [icsAttachment(e), ...(t ? [t.attachment] : [])],
     dataUrl: myDataUrl(r.token),
   });
@@ -541,7 +563,7 @@ export function reminderEmail(
     action: eventAction(e, map, w.buttonLabel),
     links: [
       ...streamLink(e),
-      ...(e.noCheckIn ? [] : [{ label: 'Show my ticket', url: ticketUrl(e, r.token) }]),
+      ...(hasTicket(e) ? [{ label: 'Show my ticket', url: ticketUrl(e, r.token) }] : []),
       {
         label: "Can't come any more? Cancel",
         url: siteUrl(`/events/${e.slug}/cancel?token=${r.token}`),

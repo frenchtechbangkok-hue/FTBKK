@@ -17,7 +17,7 @@ import { formatDate, formatEventDate } from '../../lib/format';
 import { clientIp, email, fieldErrors, formToObject } from '../../lib/forms';
 import { verifyTurnstile } from '../../lib/turnstile';
 import { rateLimit } from '../../lib/ratelimit';
-import { guestsLabel } from '../../lib/registrations';
+import { guestsLabel, hasTicket } from '../../lib/registrations';
 import {
   MemberProfileSchema,
   deleteMembers,
@@ -194,7 +194,7 @@ privatePage(Astro);
               {regStatus === 'registered' || regStatus === 'duplicate' ? (
                 <>
                   You're registered for <a href={`/events/${regEvent.slug}`}>{regEvent.title}</a>.
-                  The confirmation with your ticket is in your inbox.
+                  The confirmation{hasTicket(regEvent) ? ' with your ticket' : ''} is in your inbox.
                 </>
               ) : regStatus === 'waitlist' ? (
                 <>
