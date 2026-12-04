@@ -20,6 +20,14 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
+    version: '26.12.05',
+    date: '2026-12-04',
+    pr: 155,
+    title: 'One registration for a whole event series',
+    summary:
+      "Events that share a series name of your own (type Other, such as FT Exchange) get a page at /events/series/<name> where people register once for all its coming events, each registration then working as if made on that event's page; event pages offer it next to the form, and posts can show event cards and buttons with {{event: slug}} and {{button: link | text}} lines.",
+  },
+  {
     version: '26.12.04',
     date: '2026-12-04',
     pr: 154,

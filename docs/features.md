@@ -518,6 +518,28 @@ screen by screen for the team.
   it); posts, events and listings carry schema.org data (BlogPosting, Event with speakers,
   Organization) and the home page adds the WebSite name Google shows in results.
 
+- **One registration for a series**: events whose type is Other with the same series name (e.g.
+  "FT Exchange") get `/events/series/<slug of the name>` (`src/lib/event-series.ts`,
+  `src/pages/events/series/[slug].astro`) as soon as two of them are coming, published, listed, not
+  private and take registrations. Connect, Talk and Select never do. The page shows the events'
+  cards and the same registration box as an event page (members by email, newcomers through the
+  free membership form, past attendees through the prefilled claim link). A member is registered
+  for each event still open, one by one through `registerForEvent`, so every event sends its own
+  confirmation with ticket and calendar file, and later its join link, invitations and reminder;
+  full events put them on that waitlist and closed ones are skipped, each said on the page. A
+  newcomer's confirmation email (`member.confirm-event`) and a past attendee's claim email
+  (`member.claim-event`) name all the events; their link carries `&series=<slug>`, and confirming
+  registers them for the first event (`pending_event_id` / the token's event as before) and the
+  other coming events of that series (`otherSeriesEvents`, only when the first event is in it).
+  The member page then lists each result (`&event=a,b&reg=registered,waitlist`). Each event page in
+  such a series shows "Part of the … series" with a **Register for both events** button above its
+  form. No migration.
+- **Event cards and buttons in posts**: a line `{{event: slug}}` in a post shows that event's card
+  (the Events page design; tags on following lines sit side by side; unpublished events are left
+  out) and `{{button: /events/series/ft-exchange | Register now}}` a button (site links or https
+  only). `postBlocks` in `lib/markdown.ts`; `plainText` drops the tags from excerpts. The editor's
+  own preview still shows them as text: **Preview the page ↗** shows the real result.
+
 ## Admin
 
 Private admin at `/admin` (behind Cloudflare Access). Its menu (`src/lib/admin-menu.ts`) is

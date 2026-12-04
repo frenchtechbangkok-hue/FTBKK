@@ -6,9 +6,17 @@ import Section from './Section.astro';
 import PostCard from './PostCard.astro';
 import Badge from './Badge.astro';
 import Icon from './Icon.astro';
-import { categoriesForPost, peopleFor, postCategoryNames, relatedPosts } from '../lib/queries';
+import Button from './Button.astro';
+import EventCard from './EventCard.astro';
+import {
+  categoriesForPost,
+  eventBySlug,
+  peopleFor,
+  postCategoryNames,
+  relatedPosts,
+} from '../lib/queries';
 import { formatDate, initials, mediaUrl, readingMinutes } from '../lib/format';
-import { expandDownloads, renderMarkdown } from '../lib/markdown';
+import { expandDownloads, postBlocks, renderMarkdown } from '../lib/markdown';
 import { resolveAuthors } from '../lib/byline';
 import { postSeo } from '../lib/seo';
 import type { Post } from '../db/schema';
@@ -22,6 +30,18 @@ const { post, preview } = Astro.props;
 // The header shows the authors; a byline still typed at the top of the text is not repeated.
 const resolved = resolveAuthors(post);
 const body = expandDownloads(resolved.body, post.attachments, mediaUrl);
+// {{event: slug}} and {{button: url | label}} lines become event cards and buttons (lib/markdown.ts);
+// an event that isn't published (or was deleted) is left out.
+const blocks = await Promise.all(
+  postBlocks(body).map(async (b) =>
+    b.kind === 'events'
+      ? {
+          ...b,
+          events: (await Promise.all(b.slugs.map((s) => eventBySlug(s)))).filter((e) => e !== null),
+        }
+      : { ...b, events: [] },
+  ),
+);
 const [cats, authors, postCats] = await Promise.all([
   categoriesForPost(post.id),
   peopleFor(resolved.authors),
@@ -200,10 +220,24 @@ const jsonLd = {
     )}
 
     <div class="container-page max-w-3xl py-10 md:py-14">
-      <div
-        class="prose prose-lg max-w-none break-words prose-headings:font-display prose-headings:text-navy prose-a:text-accent prose-img:rounded-card"
-        set:html={renderMarkdown(body)}
-      />
+      {blocks.map((b) =>
+        b.kind === 'md' ? (
+          <div
+            class="prose prose-lg max-w-none break-words prose-headings:font-display prose-headings:text-navy prose-a:text-accent prose-img:rounded-card"
+            set:html={renderMarkdown(b.md)}
+          />
+        ) : b.kind === 'button' ? (
+          <p class="my-8 text-center">
+            <Button href={b.href}>{b.label}</Button>
+          </p>
+        ) : b.events.length ? (
+          <div class={`my-8 grid gap-6 ${b.events.length > 1 ? 'sm:grid-cols-2' : 'max-w-sm'}`}>
+            {b.events.map((e) => (
+              <EventCard event={e} />
+            ))}
+          </div>
+        ) : null,
+      )}
       <div class="mt-12 flex flex-wrap items-center gap-3 border-t border-line pt-6">
         <span class="text-sm font-semibold text-navy">Share this article</span>
         {share.map((s) => (

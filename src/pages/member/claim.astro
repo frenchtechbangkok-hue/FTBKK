@@ -18,6 +18,7 @@ import {
 } from '../../lib/members';
 import { GUEST_OPTIONS, GUESTS_MAX, NOTE_MAX, RegisterSchema } from '../../lib/registrations';
 import { formatEventDate } from '../../lib/format';
+import { otherSeriesEvents, registrationsQuery } from '../../lib/event-series';
 
 // "Claim your membership" from the invitation sent from Contacts, or from an event's registration
 // box when someone we know isn't a member yet: the form is prefilled with what the contact card
@@ -26,6 +27,9 @@ import { formatEventDate } from '../../lib/format';
 const token = (Astro.url.searchParams.get('token') ?? '').slice(0, 100);
 const address = token ? await claimEmail(token) : null;
 const event = address ? await claimEvent(token) : null;
+// Sent from a series registration: the other events of that series are registered too.
+const series = (Astro.url.searchParams.get('series') ?? '').slice(0, 100);
+const others = event ? await otherSeriesEvents(series, event.id) : [];
 let errors: Record<string, string> = {};
 let values: Record<string, unknown> = {};
 let failed = false;
@@ -40,12 +44,10 @@ if (address && Astro.request.method === 'POST') {
       ...(guests.success ? {} : { guests: `Choose up to ${GUESTS_MAX} guests.` }),
     };
   else {
-    const done = await claimMembership(token, parsed.data, new Date(), note, guests.data);
+    const done = await claimMembership(token, parsed.data, new Date(), note, guests.data, series);
     if (done) {
       // Sent from an event: the member page says how the registration went.
-      const reg = done.registration
-        ? `&event=${encodeURIComponent(done.registration.event.slug)}&reg=${done.registration.outcome.status}`
-        : '';
+      const reg = registrationsQuery(done.registrations);
       return Astro.redirect(`${memberPagePath(done.link)}&welcome=1${reg}`, 303);
     }
     failed = true;
@@ -80,8 +82,14 @@ privatePage(Astro);
             <p>
               Our events are for members, and membership of La French Tech Bangkok is free. We've
               filled in what we know about you: check it, accept the code of conduct, and you're a
-              member and registered for <strong>{event.title}</strong> (
-              {formatEventDate(event.startsAt, event.endsAt)}).
+              member and registered for{' '}
+              {[event, ...others].map((e, i, all) => (
+                <>
+                  {i > 0 && (i === all.length - 1 ? ' and ' : ', ')}
+                  <strong>{e.title}</strong> ({formatEventDate(e.startsAt, e.endsAt)})
+                </>
+              ))}
+              .
             </p>
           ) : (
             <p>

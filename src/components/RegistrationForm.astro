@@ -32,6 +32,10 @@ interface Props {
   invite?: string;
   /** Preview link of a draft event: nobody can register yet. */
   preview?: boolean;
+  /** A series registration (/events/series/<slug>): where the form posts and what it is for. */
+  series?: { action: string; what: string };
+  /** A series registration: how each event's registration went. */
+  outcomes?: { title: string; slug: string; status: string; guests?: number }[];
 }
 const {
   event,
@@ -43,8 +47,20 @@ const {
   step = 'email',
   invite,
   preview = false,
+  series,
+  outcomes,
 } = Astro.props;
-const action = `/events/${event.slug}${invite ? `?invite=${encodeURIComponent(invite)}` : ''}#register`;
+const action =
+  series?.action ??
+  `/events/${event.slug}${invite ? `?invite=${encodeURIComponent(invite)}` : ''}#register`;
+// What registering is for: "this event", or the events of a series.
+const what = series?.what ?? 'this event';
+const OUTCOME_TEXT: Record<string, string> = {
+  registered: "You're registered.",
+  duplicate: 'You were already registered.',
+  waitlist: "It's full: you are on the waitlist and we'll email you if a seat frees up.",
+  closed: 'Registration had closed, so you are not registered for this one.',
+};
 const str = (k: string) => (values[k] === null || values[k] === undefined ? '' : String(values[k]));
 ---
 
@@ -52,21 +68,38 @@ const str = (k: string) => (values[k] === null || values[k] === undefined ? '' :
   <h2 class="text-xl">
     {state.reason === 'none' && !result ? 'No registration needed' : 'Registration'}
   </h2>
-  {result ? (
+  {outcomes && result ? (
+    <div class="mt-4 grid gap-3">
+      <Alert tone={outcomes.some((o) => o.status === 'registered') ? 'success' : undefined}>
+        Done for {result.email}. A confirmation with a calendar invite is on its way for each event
+        you're registered for.
+      </Alert>
+      <ul class="grid gap-2 text-sm">
+        {outcomes.map((o) => (
+          <li>
+            <a href={`/events/${o.slug}`} class="font-semibold text-accent">
+              {o.title}
+            </a>
+            : {OUTCOME_TEXT[o.status] ?? ''}
+          </li>
+        ))}
+      </ul>
+    </div>
+  ) : result ? (
     result.status === 'invited' ? (
       <Alert tone="success" class="mt-4">
         Welcome back! You've been to our events before, so we've emailed {result.email} a link with
         your details filled in. Check them and you become a member (it's free) and are registered
-        for this event. Nothing in your inbox? Check the spam folder.
+        for {what}. Nothing in your inbox? Check the spam folder.
       </Alert>
     ) : result.status === 'joined' ? (
       <Alert tone="success" class="mt-4">
         Almost there: we've sent an email to {result.email}. Click the link in it to confirm your
-        email: you become a member and you're registered for this event.
+        email: you become a member and you're registered for {what}.
       </Alert>
     ) : result.status === 'duplicate' ? (
       <Alert class="mt-4">
-        {result.email} is already registered for this event. Check your inbox for the confirmation
+        {result.email} is already registered for {what}. Check your inbox for the confirmation
         email, which has a link to cancel if needed.
       </Alert>
     ) : result.status === 'waitlist' ? (
@@ -91,7 +124,7 @@ const str = (k: string) => (values[k] === null || values[k] === undefined ? '' :
         ? `Registration opens on ${formatDate(state.opensAt)} at ${formatTime(state.opensAt)}.`
         : preview
           ? 'Registration opens once this event is published.'
-          : 'Registration is closed for this event.'}
+          : `Registration is closed for ${what}.`}
     </Alert>
   ) : membersOnly && step === 'join' ? (
     <form method="post" action={action} class="mt-4 grid gap-4">
@@ -102,7 +135,8 @@ const str = (k: string) => (values[k] === null || values[k] === undefined ? '' :
       <Alert>
         {str('email')} isn't a member yet. Our events are for members, and membership is free: fill
         this in once and you're registered too. Wrong email?{' '}
-        <a href={`/events/${event.slug}#register`}>Use another one</a>.
+        <a href={series ? `${series.action}` : `/events/${event.slug}#register`}>Use another one</a>
+        .
       </Alert>
       {errors.form && <Alert tone="danger">{errors.form}</Alert>}
       <MemberSignupFields values={values} errors={errors} fixedEmail={str('email')} />
