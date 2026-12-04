@@ -8,8 +8,10 @@ import {
   cleanNote,
   eventDetails,
   guestsLabel,
+  hasTicket,
   registrationState,
 } from '../src/lib/registrations';
+import { renderEmail } from '../src/lib/email';
 
 const DAY = 86400_000;
 const now = new Date('2026-11-01T03:00:00Z');
@@ -230,5 +232,31 @@ describe('guests', () => {
     const e = { startsAt: now, endsAt: null, venue: null, address: null };
     expect(eventDetails(e).map(([k]) => k)).toEqual(['When']);
     expect(eventDetails(e, 2)).toContainEqual(['Guests', 'You + 2 guests']);
+  });
+});
+
+describe('tickets', () => {
+  it('only events at a venue with check-in have a ticket', () => {
+    expect(hasTicket({ online: false, noCheckIn: false })).toBe(true);
+    expect(hasTicket({ online: true, noCheckIn: false })).toBe(false);
+    expect(hasTicket({ online: false, noCheckIn: true })).toBe(false);
+  });
+
+  it('an email shows a cover, linked to the event, where the ticket would be', () => {
+    const { html } = renderEmail({
+      to: 'a@example.com',
+      subject: 'You are registered',
+      paragraphs: ['Hello'],
+      cover: {
+        src: 'https://example.com/media/cover.jpg',
+        alt: 'AI webinar',
+        url: 'https://example.com/events/ai',
+      },
+    });
+    expect(html).toContain(
+      '<a href="https://example.com/events/ai"><img src="https://example.com/media/cover.jpg"',
+    );
+    expect(html).toContain('alt="AI webinar"');
+    expect(html).not.toContain('Your ticket');
   });
 });

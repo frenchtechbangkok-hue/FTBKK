@@ -34,6 +34,7 @@ import {
   MemberRegisterSchema,
   RegisterSchema,
   countTaken,
+  hasTicket,
   registerForEvent,
   registrationState,
 } from '../../../lib/registrations';
@@ -345,7 +346,7 @@ if (isPost || invite || previewToken) privatePage(Astro);
                   {online && !showOnline && upcoming && event.status !== 'cancelled' && (
                     <span class="block text-sm text-muted">
                       {event.online ? 'The link to join' : 'The link to the stream'} is in your
-                      confirmation email{event.noCheckIn ? '' : ' and on your ticket'}.
+                      confirmation email{hasTicket(event) ? ' and on your ticket' : ''}.
                     </span>
                   )}
                   {linkToFollow(event) &&

@@ -20,6 +20,13 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
+    version: '26.12.05',
+    date: '2026-12-04',
+    title: 'No ticket for online events',
+    summary:
+      'The confirmation of an online event no longer shows a QR code "ticket" to show at the entrance: it shows the event cover instead, the reminder drops its "Show my ticket" link, and the ticket page of an online event only shows the place and the link to join.',
+  },
+  {
     version: '26.12.04',
     date: '2026-12-04',
     pr: 154,

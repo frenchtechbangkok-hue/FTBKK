@@ -125,6 +125,7 @@ uses any more.
     paste the **Link for online streaming** (YouTube, Facebook Live, Zoom…).
   - **Online**: the event is a webinar. Paste the **Link to join online** (Zoom, Google Meet,
     Teams…); there is no venue. The site and emails say "Online" where the venue usually shows.
+    There is no ticket: the confirmation shows the event cover instead of a QR code.
     The link can wait: save the event without it and people who register are told the link will
     follow by email. When you add it later (or change it), the form asks **When you add or change
     the link, email it to the N people registered**: **Not now**, **Now, when I save**, or **On** a

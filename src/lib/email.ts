@@ -43,6 +43,8 @@ export interface EmailMessage {
   dataUrl?: string;
   /** Event ticket: QR code (an inline attachment with this content id) and its code. */
   ticket?: { code: string; qrCid: string; url: string };
+  /** A picture shown where a ticket would be (an online event's cover): absolute URL, alt text. */
+  cover?: { src: string; alt: string; url?: string };
   replyTo?: string;
   attachments?: EmailAttachment[];
   /**
@@ -147,6 +149,12 @@ function renderUntagged(m: EmailMessage) {
 <p style="margin:8px 0 0;font-size:13px;color:#5c5a73">Show it at the entrance. <a href="${esc(m.ticket.url)}" style="color:#0062ff">Open it on your phone</a></p>
 </td></tr></table>`
     : '';
+  const coverImg = m.cover
+    ? `<img src="${esc(m.cover.src)}" width="504" alt="${esc(m.cover.alt)}" style="display:block;width:100%;max-width:504px;height:auto;border:0;border-radius:12px">`
+    : '';
+  const cover = m.cover
+    ? `<p style="margin:20px 0">${m.cover.url ? `<a href="${esc(m.cover.url)}">${coverImg}</a>` : coverImg}</p>`
+    : '';
   const preheader = m.preheader
     ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#f5f5f5">${esc(m.preheader)}${'&#847;&zwnj;&nbsp;'.repeat(40)}</div>`
     : '';
@@ -166,7 +174,7 @@ ${topLink ? `<table role="presentation" width="560" style="max-width:560px;width
 <tr><td style="background:${navy};padding:20px 28px;color:#fff;font-weight:700;font-size:18px">La French Tech Bangkok</td></tr>
 <tr><td style="padding:28px;color:#1a1530;font-size:16px;line-height:1.6">
 ${m.bodyHtml ?? m.paragraphs.map((p) => `<p style="margin:0 0 12px">${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}
-${details}${logos}${ticket}${choices}${button}${links}
+${details}${logos}${ticket}${cover}${choices}${button}${links}
 </td></tr>
 <tr><td style="padding:16px 28px;background:#f5f5f5;color:#5c5a73;font-size:12px">${esc(m.footer ?? 'La French Tech Bangkok · a volunteer-run community · french-tech-bangkok.com')}${
     m.dataUrl
