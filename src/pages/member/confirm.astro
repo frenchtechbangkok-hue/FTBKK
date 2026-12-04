@@ -6,20 +6,21 @@ import Alert from '../../components/Alert.astro';
 import Button from '../../components/Button.astro';
 import { confirmMembership, memberPagePath } from '../../lib/members';
 import { peekToken } from '../../lib/tokens';
+import { registrationsQuery } from '../../lib/event-series';
 
 // Membership confirmation link from the sign-up email. GET only shows a button, so email link
 // scanners can't confirm anyone; the button POSTs, then opens the member page.
 const token = (Astro.url.searchParams.get('token') ?? '').slice(0, 100);
 // Joined to download Thailand Tech Pulse: the edition they asked for.
 const download = (Astro.url.searchParams.get('download') ?? '').slice(0, 200);
+// Joined from a series registration: the other events of that series are registered too.
+const series = (Astro.url.searchParams.get('series') ?? '').slice(0, 100);
 let valid = true;
 if (Astro.request.method === 'POST') {
-  const done = await confirmMembership(token);
+  const done = await confirmMembership(token, new Date(), series);
   if (done) {
-    // Joined while registering for an event: the member page says how that went.
-    const reg = done.registration
-      ? `&event=${encodeURIComponent(done.registration.event.slug)}&reg=${done.registration.outcome.status}`
-      : '';
+    // Joined while registering for an event (or a series): the member page says how that went.
+    const reg = registrationsQuery(done.registrations);
     // Joined to download a report: the member page offers it.
     const dl = download ? `&download=${encodeURIComponent(download)}` : '';
     return Astro.redirect(`${memberPagePath(done.link)}&welcome=1${reg}${dl}`, 303);

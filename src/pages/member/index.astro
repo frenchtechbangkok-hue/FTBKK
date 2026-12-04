@@ -105,12 +105,20 @@ const whatsapp = settings.socials.whatsapp;
 const welcome = Astro.url.searchParams.has('welcome');
 const cancelledTitle = (Astro.url.searchParams.get('cancelled') ?? '').slice(0, 200);
 const cancelFailed = Astro.url.searchParams.has('cancel');
-// Joined while registering for an event (from /member/confirm): how the registration went.
-const regStatus = Astro.url.searchParams.get('reg');
-const regEvent =
-  member && regStatus
-    ? await eventBySlug((Astro.url.searchParams.get('event') ?? '').slice(0, 200))
-    : null;
+// Joined while registering for an event (from /member/confirm): how the registration went. A
+// series registration lists several, "&event=a,b&reg=registered,waitlist".
+const regStatuses = (Astro.url.searchParams.get('reg') ?? '').split(',').slice(0, 10);
+const regSlugs = (Astro.url.searchParams.get('event') ?? '').slice(0, 1000).split(',').slice(0, 10);
+const regs = member
+  ? (
+      await Promise.all(
+        regSlugs.map(async (slug, i) => {
+          const regEvent = regStatuses[i] ? await eventBySlug(slug.slice(0, 200)) : null;
+          return regEvent ? { regEvent, regStatus: regStatuses[i]! } : null;
+        }),
+      )
+    ).filter((r) => r !== null)
+  : [];
 // Joined to download Thailand Tech Pulse (from /member/confirm): the download, with this browser
 // remembered as the member's so the button works.
 const downloadSlug = (Astro.url.searchParams.get('download') ?? '').slice(0, 200);
@@ -179,7 +187,7 @@ privatePage(Astro);
               Welcome to La French Tech Bangkok! Your membership is active.
             </Alert>
           )}
-          {regEvent && (
+          {regs.map(({ regEvent, regStatus }) => (
             <Alert
               tone={regStatus === 'registered' || regStatus === 'duplicate' ? 'success' : 'warning'}
             >
@@ -200,7 +208,7 @@ privatePage(Astro);
                 </>
               )}
             </Alert>
-          )}
+          ))}
           {download && (
             <Alert tone="success">
               <p>Here is your copy of {reportTitle(download.post.title)}.</p>

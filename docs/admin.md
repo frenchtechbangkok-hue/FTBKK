@@ -99,6 +99,10 @@ The **Dashboard** greets you and says when the next event is. Then, from top to 
   else** to type any other author by hand; you can still edit the filled fields.
   A byline typed at the top of the text (By … / role / La French Tech Bangkok) moves to these rows
   when you open or save the post; the Posts list has a button to do it for every post at once.
+- **Event cards and buttons**: a line with only `{{event: event-web-address}}` shows that event's
+  card (two such lines in a row show two cards side by side), and
+  `{{button: /events/series/ft-exchange | Register now}}` shows a button. The editor's preview
+  shows the tags as text; **Preview the page ↗** shows the cards.
 - A **publication date** in the future schedules the post. Empty means now.
 - Categories: tick existing ones or type a new one.
 - **Search and social previews** (the card with **Web address**): SEO title, meta description,
@@ -120,6 +124,12 @@ uses any more.
 - **New event**: title, type (French Tech Connect, French Tech Talk, French Tech Select, or Other
   with a series name such as Workshop), start time (Bangkok time), venue, then publish. Connect,
   Talk and Select events without a cover show the default image from Settings > Event covers.
+- **Series with one registration**: give two or more events type Other and the same series name
+  (e.g. FT Exchange). Once two of them are published and coming, people can register for all of
+  them at once on `/events/series/<name>` (e.g. `/events/series/ft-exchange`), and each event page
+  shows a **Register for both events** button. Each registration then shows in that event's
+  Registrations and gets that event's emails, exactly as if made on the event page. Nothing to
+  switch on; it doesn't exist for Connect, Talk and Select.
 - **At a venue or online** (Venue box, "Where does it take place?"):
   - **At a venue**: venue name, address and map link as before. If the event is also streamed,
     paste the **Link for online streaming** (YouTube, Facebook Live, Zoom…).

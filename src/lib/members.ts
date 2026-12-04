@@ -28,6 +28,7 @@ import { upcomingEvents } from './queries';
 import { formatDate, formatEventDate } from './format';
 import { loadContact, mainEmailFor, type Contact } from './contacts';
 import { DAY_MS } from './lifecycle';
+import { otherSeriesEvents, type SeriesOutcome } from './event-series';
 
 export const PROFILE_TYPES = {
   founder: 'Founder or co-founder',
@@ -162,7 +163,13 @@ export function memberRegistration(m: Member, note = '', guests = 0) {
 export async function requestMembership(
   data: MemberSignup,
   now = new Date(),
-  join: { event: { id: number; title: string }; note: string; guests?: number } | null = null,
+  join: {
+    event: { id: number; title: string };
+    note: string;
+    guests?: number;
+    /** From a series registration (/events/series/<slug>): its slug and the events it names. */
+    series?: { slug: string; label: string };
+  } | null = null,
   download: { slug: string; title: string } | null = null,
 ) {
   const db = getDb();
@@ -190,11 +197,18 @@ export async function requestMembership(
     : await db.insert(members).values(row).returning();
   const token = await issueToken('member_confirm', data.email, { refId: saved!.id, now });
   const w = join
-    ? await renderTemplate('member.confirm-event', { name: data.name, event: join.event.title })
+    ? await renderTemplate('member.confirm-event', {
+        name: data.name,
+        event: join.series?.label ?? join.event.title,
+      })
     : download
       ? await renderTemplate('member.confirm-download', { name: data.name, report: download.title })
       : await renderTemplate('member.confirm', { name: data.name });
-  const then = download ? `&download=${encodeURIComponent(download.slug)}` : '';
+  const then = download
+    ? `&download=${encodeURIComponent(download.slug)}`
+    : join?.series
+      ? `&series=${encodeURIComponent(join.series.slug)}`
+      : '';
   await sendEmail({
     to: sendTo,
     subject: w.subject,
@@ -217,7 +231,7 @@ export async function requestMembership(
  * member, a link token to their page and that registration, or null when the link is not valid
  * any more.
  */
-export async function confirmMembership(token: string, now = new Date()) {
+export async function confirmMembership(token: string, now = new Date(), series = '') {
   const row = await consumeToken(token, 'member_confirm', now);
   if (!row?.ref_id) return null;
   const db = getDb();
@@ -256,23 +270,20 @@ export async function confirmMembership(token: string, now = new Date()) {
   await audit('self-service', 'member_confirm', 'member', m.id, { status: m.status }, null);
   const link = await issueToken('member', m.email, { refId: m.id, now });
   if (fresh) await sendWelcome(updated!, link);
-  let registration: { event: Event; outcome: RegisterOutcome } | null = null;
+  // Joined from a series registration: the other events of the series too.
+  const registrations: SeriesOutcome[] = [];
   if (m.pendingEventId) {
     const [event] = await db.select().from(events).where(eq(events.id, m.pendingEventId));
     if (event) {
       const settings = await getSettings();
-      const outcome = await registerForEvent(
-        event,
-        memberRegistration(updated!, m.pendingNote ?? '', m.pendingGuests),
-        {
-          memberPriority: settings.memberPriority,
-          now,
-        },
-      );
-      registration = { event, outcome };
+      const data = memberRegistration(updated!, m.pendingNote ?? '', m.pendingGuests);
+      const opts = { memberPriority: settings.memberPriority, now };
+      registrations.push({ event, outcome: await registerForEvent(event, data, opts) });
+      for (const other of await otherSeriesEvents(series, event.id, now))
+        registrations.push({ event: other, outcome: await registerForEvent(other, data, opts) });
     }
   }
-  return { member: updated!, link, registration };
+  return { member: updated!, link, registration: registrations[0] ?? null, registrations };
 }
 
 /**
@@ -745,9 +756,13 @@ export async function inviteForEvent(
   event: Pick<Event, 'id' | 'title'>,
   now = new Date(),
   guests = 0,
+  series: { slug: string; label: string } | null = null,
 ) {
   const token = await issueToken('member_claim', c.email!, { refId: event.id, now });
-  const w = await renderTemplate('member.claim-event', { name: c.name, event: event.title });
+  const w = await renderTemplate('member.claim-event', {
+    name: c.name,
+    event: series?.label ?? event.title,
+  });
   await sendEmail({
     to: sendTo,
     subject: w.subject,
@@ -757,7 +772,7 @@ export async function inviteForEvent(
     action: {
       label: w.buttonLabel,
       url: siteUrl(
-        `/member/claim?token=${encodeURIComponent(token)}${guests ? `&guests=${guests}` : ''}`,
+        `/member/claim?token=${encodeURIComponent(token)}${guests ? `&guests=${guests}` : ''}${series ? `&series=${encodeURIComponent(series.slug)}` : ''}`,
       ),
     },
     footer: 'The link works for 60 days.',
@@ -775,32 +790,40 @@ export async function claimMembership(
   now = new Date(),
   note = '',
   guests = 0,
+  series = '',
 ): Promise<{
   link: string;
   registration: { event: Event; outcome: RegisterOutcome } | null;
+  /** Every registration made, more than one when the link came from a series registration. */
+  registrations: SeriesOutcome[];
 } | null> {
   const row = await consumeToken(token, 'member_claim', now);
   if (!row) return null;
   const db = getDb();
   const existing = await memberByEmail(row.email);
   if (existing?.status === 'suspended') return null;
-  // Sent from an event's registration box: register them once they are members.
-  const register = async (m: Member) => {
-    if (!row.ref_id) return null;
+  // Sent from an event's registration box (or a series registration): register them once they
+  // are members.
+  const register = async (m: Member): Promise<SeriesOutcome[]> => {
+    if (!row.ref_id) return [];
     const [event] = await db.select().from(events).where(eq(events.id, row.ref_id));
-    if (!event) return null;
+    if (!event) return [];
     const settings = await getSettings();
-    const outcome = await registerForEvent(event, memberRegistration(m, note, guests), {
-      memberPriority: settings.memberPriority,
-      now,
-    });
-    return { event, outcome };
+    const data = memberRegistration(m, note, guests);
+    const opts = { memberPriority: settings.memberPriority, now };
+    const out: SeriesOutcome[] = [{ event, outcome: await registerForEvent(event, data, opts) }];
+    for (const other of await otherSeriesEvents(series, event.id, now))
+      out.push({ event: other, outcome: await registerForEvent(other, data, opts) });
+    return out;
   };
-  if (existing?.status === 'active')
+  if (existing?.status === 'active') {
+    const registrations = await register(existing);
     return {
       link: await issueToken('member', existing.email, { refId: existing.id, now }),
-      registration: await register(existing),
+      registration: registrations[0] ?? null,
+      registrations,
     };
+  }
   const { terms: _terms, newsletter, email: _email, ...profile } = data;
   const set = {
     ...profile,
@@ -823,7 +846,8 @@ export async function claimMembership(
   await audit('self-service', 'member_claim', 'member', m!.id, null, null);
   const link = await issueToken('member', m!.email, { refId: m!.id, now });
   await sendWelcome(m!, link);
-  return { link, registration: await register(m!) };
+  const registrations = await register(m!);
+  return { link, registration: registrations[0] ?? null, registrations };
 }
 
 // ---------- yearly reconfirmation ----------

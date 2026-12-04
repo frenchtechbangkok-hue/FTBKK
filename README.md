@@ -10,7 +10,8 @@ The website of La French Tech Bangkok, live at https://french-tech-bangkok.com s
 - **Home**: hero, about us, key numbers, next events, a carousel of the ecosystem directory, latest
   posts, ways to join, partners.
 - **Events**: upcoming and past events with built-in registration (capacity, waitlist, guests,
-  members-only and private invite-link events, and a shareable preview link for drafts), or no registration at all for walk-in events, and a "no check-in" option that keeps
+  members-only and private invite-link events, and a shareable preview link for drafts), one
+  registration for every coming event of a series (`/events/series/<name>`), or no registration at all for walk-in events, and a "no check-in" option that keeps
   registrants out of no-show figures; at
   a venue (optionally streamed) or online with a link to join sent to registrants (it can be
   added later and emailed now or at a set time); emails to registrants sent now or scheduled, with
