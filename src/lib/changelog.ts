@@ -22,6 +22,7 @@ export const RELEASES: Release[] = [
   {
     version: '26.12.08',
     date: '2026-12-04',
+    pr: 158,
     title: 'Easier to read weekly summary',
     summary:
       "The Monday weekly summary is laid out for a quick read: three key figures at the top (new members, new registrations, things to do), clear This week / Coming up / To do headings, each part with its figure in bold and one bullet per member, event or post, to-do items marked in red, and the parts with nothing to report gathered in one short line. Settings > Weekly summary now shows a preview of the email with this week's real figures.",
