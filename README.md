@@ -102,7 +102,9 @@ settings, Access, Turnstile, email, social media, traffic report, edge cache, ba
 is in [docs/deploy.md](docs/deploy.md). Public pages are kept an hour at Cloudflare's edge
 (`"cache": { "enabled": true }` in `wrangler.jsonc`) and cleared whenever something is saved;
 bot probes (`.php`, `.env`…) get a tiny 404 before Astro; admin, member pages, forms and API answers
-never are (`src/lib/edge-cache.ts`). Old Wix links get a 301 that the edge keeps a day.
+never are (`src/lib/edge-cache.ts`). Old Wix links get a 301 that the edge keeps a day. Pages the Worker builds are kept
+light for the Workers Free plan's 10 ms (shared date formatters, Markdown stored as HTML in D1,
+email and cron code loaded only when used): see docs/deploy.md section 10, "CPU time".
 
 ## Contributing
 

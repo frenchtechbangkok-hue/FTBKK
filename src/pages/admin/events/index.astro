@@ -5,7 +5,7 @@ import Badge from '../../../components/Badge.astro';
 import Button from '../../../components/Button.astro';
 import EmptyState from '../../../components/admin/EmptyState.astro';
 import FillBar from '../../../components/admin/FillBar.astro';
-import { formatEventDate, TZ } from '../../../lib/format';
+import { formatEventDate, TZ, dateFormat } from '../../../lib/format';
 import { comingUp, eventRows, type EventRow } from '../../../lib/event-stats';
 import { loadEventStatData } from '../../../lib/reports';
 import { matches } from '../../../lib/admin-search';
@@ -27,8 +27,7 @@ const all = [...data.eventList]
 const endOf = (e: (typeof all)[number]) => e.endsAt ?? e.startsAt;
 const upcoming = all.filter((e) => endOf(e) >= now).reverse();
 const past = all.filter((e) => endOf(e) < now);
-const year = (d: Date) =>
-  new Intl.DateTimeFormat('en-GB', { year: 'numeric', timeZone: TZ }).format(d);
+const year = (d: Date) => dateFormat('en-GB', { year: 'numeric', timeZone: TZ }).format(d);
 const pastByYear = [...new Set(past.map((e) => year(e.startsAt)))].map((y) => ({
   title: y,
   rows: past.filter((e) => year(e.startsAt) === y),

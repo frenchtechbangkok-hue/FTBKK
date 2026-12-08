@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { localLink, renderMarkdown } from '../src/lib/markdown';
+import { localLink } from '../src/lib/markdown';
+import { renderMarkdown } from '../src/lib/markdown-render';
 
 describe('localLink', () => {
   it('points old blog posts to the new blog', () => {

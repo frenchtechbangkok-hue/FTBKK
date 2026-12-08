@@ -10,7 +10,8 @@ import { getPartnerGroups, orgBySlug } from '../../../lib/orgs';
 import { publishedOrganisations } from '../../../lib/queries';
 import { BADGES, CATEGORIES, listingBadges, type Category } from '../../../lib/directory';
 import { formatDate, initials, mediaUrl } from '../../../lib/format';
-import { plainText, renderMarkdown } from '../../../lib/markdown';
+import { plainText } from '../../../lib/markdown';
+import { markdownHtml } from '../../../lib/markdown-cache';
 
 const org = await orgBySlug(Astro.params.slug!);
 if (!org || org.status !== 'published') return Astro.rewrite('/404');
@@ -24,6 +25,7 @@ const related = (await publishedOrganisations())
   )
   .slice(0, 3);
 const logo = mediaUrl(org.logoKey);
+const descriptionHtml = await markdownHtml(org.descriptionMd);
 // Most imported listings have a description that only repeats the pitch: show it once.
 const sameText = (a: string, b: string) =>
   a.replace(/\W+/g, ' ').trim().toLowerCase() === b.replace(/\W+/g, ' ').trim().toLowerCase();
@@ -113,7 +115,7 @@ const facts: [string, string][] = [
     <div class="mt-10 grid gap-10 md:grid-cols-3">
       <div class="md:col-span-2">
         {org.descriptionMd ? (
-          <div class="prose max-w-none break-words" set:html={renderMarkdown(org.descriptionMd)} />
+          <div class="prose max-w-none break-words" set:html={descriptionHtml} />
         ) : (
           <p class="text-muted">No description yet.</p>
         )}

@@ -15,7 +15,7 @@ import { DATA_LINK_LABEL, renderEmail } from '../src/lib/email';
 import { eventBroadcast } from '../src/lib/event-emails';
 import { feedbackEmail } from '../src/lib/feedback';
 import { myDataUrl, reminderEmail } from '../src/lib/registrations';
-import { renderMarkdown } from '../src/lib/markdown';
+import { renderMarkdown } from '../src/lib/markdown-render';
 import type { Event } from '../src/db/schema';
 
 describe('privacy notice', () => {

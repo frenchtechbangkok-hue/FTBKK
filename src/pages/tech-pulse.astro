@@ -6,7 +6,7 @@ import Icon from '../components/Icon.astro';
 import DownloadGate from '../components/DownloadGate.astro';
 import { allPosts } from '../lib/queries';
 import { getSettings } from '../lib/settings';
-import { renderMarkdown } from '../lib/markdown';
+import { markdownHtml } from '../lib/markdown-cache';
 import { formatDate, mediaUrl } from '../lib/format';
 import { clientIp, email, fieldErrors, formToObject } from '../lib/forms';
 import { verifyTurnstile } from '../lib/turnstile';
@@ -33,7 +33,9 @@ const editions = posts.map((p) => ({
   pdf: reportFile(p) ? downloadPath(p.slug) : null,
 }));
 const latest = editions[0];
-const intro = renderMarkdown(settings.techPulseIntro || DEFAULT_TECH_PULSE_INTRO, { breaks: true });
+const intro = await markdownHtml(settings.techPulseIntro || DEFAULT_TECH_PULSE_INTRO, {
+  breaks: true,
+});
 
 // Members-only downloads (lib/tech-pulse-downloads.ts): a Download button without the member
 // cookie lands here with ?edition=, and the box below asks for the email, like event registration.

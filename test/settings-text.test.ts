@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cardsFromForm } from '../src/lib/settings';
-import { renderMarkdown } from '../src/lib/markdown';
+import { renderMarkdown } from '../src/lib/markdown-render';
 
 describe('cards from the settings form', () => {
   it('zips the repeated rows and drops empty ones', () => {

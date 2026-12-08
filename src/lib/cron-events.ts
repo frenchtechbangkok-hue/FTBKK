@@ -3,7 +3,7 @@ import { and, eq, gte, lt } from 'drizzle-orm';
 import { getDb } from '../db';
 import { events } from '../db/schema';
 import { DAY_MS } from './lifecycle';
-import { TZ } from './format';
+import { TZ, dateFormat } from './format';
 import { sendReminders } from './registrations';
 import { sendEmailBatch } from './email';
 import { feedbackEmail } from './feedback';
@@ -11,7 +11,7 @@ import { loadTemplateText } from './email-templates';
 
 /** Bangkok calendar date (YYYY-MM-DD) of an instant. */
 export function bangkokDay(d: Date) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
+  return dateFormat('en-CA', { timeZone: TZ }).format(d);
 }
 
 /** Reminder email to everyone registered for events happening tomorrow (Bangkok date). */
@@ -139,7 +139,7 @@ const KEEP_BACKUPS = 12;
 
 /** Weekly (Sunday) JSON export of every content table to R2 under backups/. Keeps 12 weeks. */
 export async function weeklyBackup(now: Date, force = false) {
-  const weekday = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short' }).format(now);
+  const weekday = dateFormat('en-US', { timeZone: TZ, weekday: 'short' }).format(now);
   if (weekday !== 'Sun' && !force) return { backup: 0 };
   const dump: Record<string, unknown[]> = {};
   for (const t of BACKUP_TABLES) {

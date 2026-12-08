@@ -12,7 +12,7 @@ import {
 } from '../lib/queries';
 import { CATEGORIES, CATEGORY_KEYS, type Category } from '../lib/directory';
 import { hasRecap } from '../lib/recap';
-import { formatDate, initials, mediaUrl, TZ } from '../lib/format';
+import { formatDate, initials, mediaUrl, TZ, dateFormat } from '../lib/format';
 import { plainText } from '../lib/markdown';
 import { eventCover } from '../lib/event-covers';
 import {
@@ -75,7 +75,7 @@ const label = (k: string) => CATEGORIES[k as Category]?.label ?? k;
 const short = (k: string) => CATEGORIES[k as Category]?.short ?? k;
 
 const day = (d: Date, opts: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat('en-GB', { timeZone: TZ, ...opts }).format(d);
+  dateFormat('en-GB', { timeZone: TZ, ...opts }).format(d);
 
 const communityTitle = settings.homeCommunityTitle || DEFAULT_COMMUNITY_TITLE;
 const communityText = settings.homeCommunityText || DEFAULT_COMMUNITY_TEXT;

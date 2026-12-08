@@ -24,7 +24,7 @@ import { adminNotifyEmails, siteUrl } from './orgs';
 import { sendEmail } from './email';
 import { getSettings } from './settings';
 import { failedSocialPosts } from './dashboard';
-import { TZ, formatDate, formatEventDate } from './format';
+import { TZ, formatDate, formatEventDate, dateFormat } from './format';
 import { bullet } from './email-outline';
 
 /**
@@ -204,7 +204,7 @@ export function listingLine(o: { name: string; status: string; createdAt: Date }
 }
 
 export const isMonday = (now: Date) =>
-  new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short' }).format(now) === 'Mon';
+  dateFormat('en-US', { timeZone: TZ, weekday: 'short' }).format(now) === 'Mon';
 
 const secs = (d: Date) => Math.floor(d.getTime() / 1000);
 

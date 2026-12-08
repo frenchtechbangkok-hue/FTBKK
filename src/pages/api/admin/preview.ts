@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
-import { expandDownloads, renderMarkdown } from '../../../lib/markdown';
+import { expandDownloads } from '../../../lib/markdown';
+import { renderMarkdown } from '../../../lib/markdown-render';
 import { mediaUrl } from '../../../lib/format';
 
 const Input = z.object({

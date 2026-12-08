@@ -16,7 +16,8 @@ import {
   relatedPosts,
 } from '../lib/queries';
 import { formatDate, initials, mediaUrl, readingMinutes } from '../lib/format';
-import { expandDownloads, postBlocks, renderMarkdown } from '../lib/markdown';
+import { expandDownloads, postBlocks } from '../lib/markdown';
+import { markdownHtmlMany } from '../lib/markdown-cache';
 import { resolveAuthors } from '../lib/byline';
 import { postSeo } from '../lib/seo';
 import type { Post } from '../db/schema';
@@ -42,6 +43,8 @@ const blocks = await Promise.all(
       : { ...b, events: [] },
   ),
 );
+// The HTML of the text parts, read from the Markdown cache in one query (lib/markdown-cache.ts).
+const blockHtml = await markdownHtmlMany(blocks.map((b) => ({ md: b.kind === 'md' ? b.md : '' })));
 const [cats, authors, postCats] = await Promise.all([
   categoriesForPost(post.id),
   peopleFor(resolved.authors),
@@ -220,11 +223,11 @@ const jsonLd = {
     )}
 
     <div class="container-page max-w-3xl py-10 md:py-14">
-      {blocks.map((b) =>
+      {blocks.map((b, i) =>
         b.kind === 'md' ? (
           <div
             class="prose prose-lg max-w-none break-words prose-headings:font-display prose-headings:text-navy prose-a:text-accent prose-img:rounded-card"
-            set:html={renderMarkdown(b.md)}
+            set:html={blockHtml[i]}
           />
         ) : b.kind === 'button' ? (
           <p class="my-8 text-center">

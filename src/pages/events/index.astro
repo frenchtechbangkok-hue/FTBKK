@@ -8,7 +8,7 @@ import Badge from '../../components/Badge.astro';
 import Button from '../../components/Button.astro';
 import Icon from '../../components/Icon.astro';
 import { pastEvents, publishedPostIds, upcomingEvents } from '../../lib/queries';
-import { TZ, formatEventDate } from '../../lib/format';
+import { TZ, formatEventDate, dateFormat } from '../../lib/format';
 import { hasRecap } from '../../lib/recap';
 import { getSettings } from '../../lib/settings';
 import { eventCover } from '../../lib/event-covers';
@@ -22,8 +22,7 @@ const livePosts = await publishedPostIds([
 const allSeries = [...new Set([...upcoming, ...past].map((e) => e.series))].sort();
 const bySeries = <T extends { series: string }>(list: T[]) =>
   series ? list.filter((e) => e.series === series) : list;
-const year = (d: Date) =>
-  new Intl.DateTimeFormat('en', { timeZone: TZ, year: 'numeric' }).format(d);
+const year = (d: Date) => dateFormat('en', { timeZone: TZ, year: 'numeric' }).format(d);
 const pastByYear = Object.entries(
   bySeries(past).reduce<Record<string, typeof past>>((acc, e) => {
     (acc[year(e.startsAt)] ??= []).push(e);

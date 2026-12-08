@@ -9,7 +9,7 @@ import { getDb } from '../db';
 import { emailTemplates } from '../db/schema';
 import type { EmailMessage } from './email';
 import { formatEventDate } from './format';
-import { renderMarkdown } from './markdown';
+import { renderMarkdown } from './markdown-render';
 import { markdownText, styleHtml } from './email-markdown';
 import { outline } from './email-outline';
 import { siteOrigin } from './site';

@@ -9,7 +9,7 @@ import Turnstile from '../components/Turnstile.astro';
 import ContactForm from '../components/ContactForm.astro';
 import MemberSignupFields from '../components/MemberSignupFields.astro';
 import { getSettings } from '../lib/settings';
-import { renderMarkdown } from '../lib/markdown';
+import { markdownHtmlMany } from '../lib/markdown-cache';
 import { handleContactForm, topicFromQuery, type ContactResult } from '../lib/contact';
 import { NewsletterSchema, sendNewsletterConfirmation } from '../lib/newsletter';
 import {
@@ -26,12 +26,14 @@ import { rateLimit } from '../lib/ratelimit';
 // only: until membership opens, people ask for it through the form), the directory, ways to get
 // involved, the newsletter and the contact form.
 const settings = await getSettings();
-const intro = renderMarkdown(settings.joinIntro || DEFAULT_JOIN_INTRO, { breaks: true });
 const open = settings.memberSignupOpen;
-const membership = renderMarkdown(
-  settings.joinMembership || (open ? DEFAULT_JOIN_MEMBERSHIP_OPEN : DEFAULT_JOIN_MEMBERSHIP),
-  { breaks: true },
-);
+const [intro, membership] = await markdownHtmlMany([
+  { md: settings.joinIntro || DEFAULT_JOIN_INTRO, breaks: true },
+  {
+    md: settings.joinMembership || (open ? DEFAULT_JOIN_MEMBERSHIP_OPEN : DEFAULT_JOIN_MEMBERSHIP),
+    breaks: true,
+  },
+]);
 
 let contact: ContactResult = { errors: {}, values: {}, sent: false };
 let news: { errors: Record<string, string>; values: Record<string, unknown>; sent: boolean } = {

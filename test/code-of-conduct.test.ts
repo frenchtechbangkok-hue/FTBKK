@@ -4,7 +4,7 @@ import {
   DEFAULT_CODE_OF_CONDUCT,
   fillCodeOfConduct,
 } from '../src/lib/code-of-conduct';
-import { renderMarkdown } from '../src/lib/markdown';
+import { renderMarkdown } from '../src/lib/markdown-render';
 
 describe('code of conduct', () => {
   it('fills in the contact email as a mailto link', () => {

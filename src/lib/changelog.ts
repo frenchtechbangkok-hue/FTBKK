@@ -20,6 +20,14 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
+    version: '26.12.09',
+    date: '2026-12-08',
+    pr: 159,
+    title: 'Pages built with much less Worker CPU time',
+    summary:
+      "Pages cost Cloudflare far less computing time, to get the site back within the Workers Free plan's 10 ms a request: dates on a page no longer rebuild a formatter each time (the events page was spending most of its time there), blog posts, events and other texts are kept as ready HTML instead of loading the Markdown tools on every fresh Worker, the email and newsletter code is only loaded when needed, and the every-5-minutes check does one small query when nothing is due. Nothing changes on screen.",
+  },
+  {
     version: '26.12.08',
     date: '2026-12-04',
     pr: 158,

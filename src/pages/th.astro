@@ -3,19 +3,21 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Button from '../components/Button.astro';
 import Icon from '../components/Icon.astro';
 import { getSettings } from '../lib/settings';
-import { renderMarkdown } from '../lib/markdown';
+import { markdownHtmlMany } from '../lib/markdown-cache';
 import { DEFAULT_THAI_PAGE, thaiSections } from '../lib/thai-page';
 
 // The Thai page: La French Tech Bangkok and the Mission French Tech, in Thai. The text comes from
 // Admin > Site texts > Thai page; its "## " headings become the numbered sections.
 const settings = await getSettings();
 const { intro, sections } = thaiSections(settings.thaiPage || DEFAULT_THAI_PAGE);
-const introHtml = renderMarkdown(intro, { breaks: true });
+const [introHtml, ...sectionHtml] = await markdownHtmlMany(
+  [intro, ...sections.map((s) => s.body)].map((md) => ({ md, breaks: true })),
+);
 const blocks = sections.map((s, i) => ({
   ...s,
   id: `section-${i + 1}`,
   number: String(i + 1).padStart(2, '0'),
-  html: renderMarkdown(s.body, { breaks: true }),
+  html: sectionHtml[i]!,
 }));
 ---
 

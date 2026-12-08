@@ -1,3 +1,4 @@
+import { lazyDateFormat } from './format';
 import { z } from 'zod';
 import { DAY_MS } from './lifecycle';
 
@@ -39,7 +40,7 @@ const startOfDay = (d: Date) => {
   const b = bkk(d);
   return bkkMidnight(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate());
 };
-const dayLabel = new Intl.DateTimeFormat('en-GB', {
+const dayLabel = lazyDateFormat('en-GB', {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
@@ -145,12 +146,12 @@ export interface Bucket {
 }
 
 /** "3 Nov": days and weeks (by their Monday). */
-const weekLabel = new Intl.DateTimeFormat('en-GB', {
+const weekLabel = lazyDateFormat('en-GB', {
   day: 'numeric',
   month: 'short',
   timeZone: 'Asia/Bangkok',
 });
-const monthLabel = new Intl.DateTimeFormat('en-GB', {
+const monthLabel = lazyDateFormat('en-GB', {
   month: 'short',
   year: '2-digit',
   timeZone: 'Asia/Bangkok',

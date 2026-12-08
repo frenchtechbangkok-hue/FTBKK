@@ -1,12 +1,4 @@
-import { runDirectoryJobs } from './cron-directory';
-import { isMonday, sendWeeklySummary } from './weekly-summary';
-import { sendEventReminders, sendFeedbackRequests, weeklyBackup } from './cron-events';
-import { runMemberRenewals } from './members';
-import { getSettings } from './settings';
-import { sendEventEveEmails } from './event-eve';
-import { runSocialPosts } from './social';
-import { runNewsletters } from './newsletters';
-import { runScheduledEventEmails } from './event-email-send';
+import { env } from 'cloudflare:workers';
 
 /** The daily jobs run at 02:00 UTC = 09:00 Asia/Bangkok. */
 export const DAILY_HOUR_UTC = 2;
@@ -19,34 +11,37 @@ export const isDailyRun = (now: Date) =>
   now.getUTCHours() === DAILY_HOUR_UTC && now.getUTCMinutes() < CRON_EVERY_MINUTES;
 
 /**
+ * Whether a newsletter, social media post or scheduled event email is waiting: one small query
+ * instead of the three jobs' own, so the 287 runs a day with nothing to send stay at a fraction of
+ * a millisecond of CPU (the Workers Free plan allows 10 ms per cron run).
+ */
+export async function somethingDue(now: Date, db: D1Database = env.DB) {
+  const t = Math.floor(now.getTime() / 1000);
+  const row = await db
+    .prepare(
+      `SELECT EXISTS (SELECT 1 FROM social_posts WHERE status = 'scheduled' AND scheduled_at <= ?1)
+          OR EXISTS (SELECT 1 FROM newsletters
+                     WHERE (status = 'scheduled' AND scheduled_at <= ?1) OR status = 'sending')
+          OR EXISTS (SELECT 1 FROM event_emails WHERE status = 'scheduled' AND send_at <= ?1)
+        AS due`,
+    )
+    .bind(t)
+    .first<{ due: number }>();
+  return !!row?.due;
+}
+
+/**
  * Scheduled jobs. The cron fires every 5 minutes (wrangler.jsonc): newsletters and social media
  * posts and scheduled emails to an event's registrants go out at their time, the rest once a day at 09:00 Bangkok. Each job is isolated so one
  * failure doesn't stop the others. Returns whether a newsletter was sent (its web version and
  * the newsletter pages change), so the edge cache is cleared (src/worker.ts).
  */
 export async function runScheduled(_env: Env, now: Date): Promise<boolean> {
-  const often: [string, () => Promise<unknown>][] = [
-    ['social-posts', () => runSocialPosts(now)],
-    ['newsletters', () => runNewsletters(now)],
-    // Emails to an event's registrants scheduled from its "Email registrants" page or event form.
-    ['event-emails', () => runScheduledEventEmails(now)],
-  ];
-  const daily: [string, () => Promise<unknown>][] = [
-    ['event-reminders', () => sendEventReminders(now)],
-    // The team's day-before email: key figures, notes and the check-in link (once per event).
-    ['event-team-email', () => sendEventEveEmails(now)],
-    ['event-feedback', () => sendFeedbackRequests(now)],
-    ['directory', () => runDirectoryJobs(now)],
-    // Its own job, so a failing directory step never holds back the Monday summary.
-    ['weekly-summary', async () => (isMonday(now) ? sendWeeklySummary(now) : 'not Monday')],
-    // Yearly reconfirmation, only once membership is open (emails must reach everyone).
-    [
-      'member-renewals',
-      async () => ((await getSettings()).memberSignupOpen ? runMemberRenewals(now) : 'off'),
-    ],
-    ['backup', () => weeklyBackup(now)],
-  ];
-  const jobs = isDailyRun(now) ? [...often, ...daily] : often;
+  const dailyRun = isDailyRun(now);
+  // Most runs have nothing to do: one query decides, the jobs and their logs are skipped.
+  if (!dailyRun && !(await somethingDue(now))) return false;
+  const { cronJobs } = await import('./cron-jobs');
+  const jobs = cronJobs(now, dailyRun);
   let sentNewsletter = false;
   for (const [name, job] of jobs) {
     try {

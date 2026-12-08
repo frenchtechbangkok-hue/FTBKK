@@ -8,7 +8,7 @@
 import { z } from 'zod';
 import type { Event, Post } from '../db/schema';
 import { KIND_NAMES, eventCover, eventKind, type EventCovers } from './event-covers';
-import { formatDate, formatTime, mediaUrl, TZ } from './format';
+import { formatDate, formatTime, mediaUrl, TZ, dateFormat } from './format';
 import type { ShareSpec } from './share-spec';
 
 /** Bump when the drawing changes, so every image is redrawn. */
@@ -130,7 +130,7 @@ export function defaultLaunchAt(now: Date) {
 /** Default reminder time: 09:00 Bangkok, the day before the event. */
 export function defaultReminderAt(startsAt: Date) {
   const dayBefore = new Date(startsAt.getTime() - 24 * HOUR_MS);
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(dayBefore);
+  const day = dateFormat('en-CA', { timeZone: TZ }).format(dayBefore);
   return new Date(`${day}T09:00:00+07:00`); // Bangkok is UTC+7 all year
 }
 
