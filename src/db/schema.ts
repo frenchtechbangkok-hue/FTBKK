@@ -709,6 +709,20 @@ export const emailVisits = sqliteTable(
 );
 
 /**
+ * HTML of Markdown texts shown on public pages, keyed by a hash of the text and options
+ * (lib/markdown-cache.ts): a fresh Worker reads it instead of loading the Markdown parser.
+ */
+export const markdownCache = sqliteTable(
+  'markdown_cache',
+  {
+    key: text('key').primaryKey(),
+    html: text('html').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('markdown_cache_created').on(t.createdAt)],
+);
+
+/**
  * Wording of the site's emails, edited in /admin/emails. One row per edited email, keyed by its id
  * in lib/email-templates.ts; no row = the built-in default text.
  */

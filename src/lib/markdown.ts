@@ -1,6 +1,8 @@
-import { marked } from 'marked';
-import sanitizeHtml from 'sanitize-html';
 import { redirectFor } from './redirects';
+
+// Markdown helpers that need no parser. Turning Markdown into HTML is in markdown-render.ts
+// (marked + sanitize-html, heavy to load); pages get that HTML through markdownHtml()
+// (markdown-cache.ts), which keeps it in D1 so a fresh Worker rarely loads the parser.
 
 const OLD_SITE = /^https?:\/\/(?:www\.)?french-tech-bangkok\.com(?=\/|$|[?#])/i;
 
@@ -15,45 +17,6 @@ export function localLink(href: string) {
   const to = redirectFor(path);
   if (to) return to.includes('#') ? to : `${to}${url.hash}`;
   return `${path}${url.search}${url.hash}`;
-}
-
-/**
- * Render admin- or owner-written Markdown to safe HTML. `breaks` keeps single line breaks, for
- * short texts typed in a settings box where Enter should start a new line.
- */
-export function renderMarkdown(md: string, { breaks = false } = {}): string {
-  // Wix buttons came over as links whose text sits on its own lines ("[\n\nLet's talk\n\n](…)"),
-  // which Markdown does not read as a link: pull the text back inside the brackets.
-  const fixed = (md ?? '').replace(
-    /\[\s*\n\s*([^\]]*?\S)\s*\](?=\()/g,
-    (_all, text: string) => `[${text.replace(/\s*\n\s*/g, ' ')}]`,
-  );
-  const html = marked.parse(fixed, { async: false, gfm: true, breaks });
-  return sanitizeHtml(html, {
-    allowedTags: sanitizeHtml.defaults.allowedTags.concat(['img', 'h1', 'h2', 'del']),
-    allowedAttributes: {
-      a: ['href', 'title', 'rel', 'target'],
-      img: ['src', 'alt', 'title', 'width', 'height', 'loading'],
-      th: ['align'],
-      td: ['align'],
-    },
-    allowedSchemes: ['http', 'https', 'mailto', 'tel'],
-    // Headings left empty in the editor (an Enter after "## ") would show as blank gaps.
-    exclusiveFilter: (frame) => /^h[1-6]$/.test(frame.tag) && !frame.text.trim(),
-    transformTags: {
-      img: (tagName, attribs) => ({ tagName, attribs: { ...attribs, loading: 'lazy' } }),
-      a: (tagName, attribs) => {
-        if (!attribs.href) return { tagName, attribs };
-        const href = localLink(attribs.href);
-        return {
-          tagName,
-          attribs: /^https?:/.test(href)
-            ? { ...attribs, href, rel: 'noopener' }
-            : { ...attribs, href },
-        };
-      },
-    },
-  });
 }
 
 /** Plain text for meta descriptions and excerpts. */

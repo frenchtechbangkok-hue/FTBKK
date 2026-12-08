@@ -3,7 +3,7 @@
 // Markdown (same sanitiser), then every tag gets inline styles, since email clients ignore
 // stylesheets. Lines such as {{event: slug}} or {{post: slug}} become a card for that event or
 // blog post, built with tables so it holds up in Gmail, Outlook and Apple Mail.
-import { renderMarkdown } from './markdown';
+import { renderMarkdown } from './markdown-render';
 
 export interface EmailCard {
   kind: 'event' | 'post';

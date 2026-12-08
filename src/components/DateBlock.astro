@@ -1,5 +1,5 @@
 ---
-import { TZ } from '../lib/format';
+import { TZ, dateFormat } from '../lib/format';
 
 interface Props {
   date: Date;
@@ -8,7 +8,7 @@ interface Props {
 }
 const { date, size = 'md', class: cls = '' } = Astro.props;
 const part = (opts: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat('en-US', { timeZone: TZ, ...opts }).format(date);
+  dateFormat('en-US', { timeZone: TZ, ...opts }).format(date);
 const sizes = { sm: 'w-12 py-1', md: 'w-16 py-2' };
 ---
 

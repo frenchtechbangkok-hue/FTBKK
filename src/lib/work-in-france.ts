@@ -5,14 +5,12 @@
 // official source. The content lives here in code on purpose (no admin editor), like the two
 // Thailand guides.
 import type { ChecklistPhase, Source } from './thailand-guides';
+import { dayLabel } from './format';
 
 export const VISA_CHECKED_ON = '2026-11-03';
 
 /** VISA_CHECKED_ON as shown on the page: "3 November 2026". */
-export const VISA_CHECKED_LABEL = new Date(`${VISA_CHECKED_ON}T00:00:00Z`).toLocaleDateString(
-  'en-GB',
-  { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' },
-);
+export const VISA_CHECKED_LABEL = dayLabel(VISA_CHECKED_ON);
 
 const src = (label: string, url: string): Source => ({ label, url });
 const WELCOME =

@@ -4,7 +4,7 @@
 // in. Email clients ignore stylesheets and many CSS features, so everything is tables with inline
 // styles, 504 px wide (the site's 560 px email minus its margins).
 import { z } from 'zod';
-import { renderMarkdown } from './markdown';
+import { renderMarkdown } from './markdown-render';
 import { cardHtml, markdownText, styleHtml, type EmailCard } from './email-markdown';
 import {
   BLOCK_DEFS,

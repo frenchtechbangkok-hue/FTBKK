@@ -15,7 +15,7 @@ import {
 } from '../db/schema';
 import { DAY_MS } from './lifecycle';
 import { guestsLabel } from './registrations';
-import { TZ } from './format';
+import { TZ, lazyDateFormat } from './format';
 
 const OFFSET = 7 * 3600_000; // Asia/Bangkok, no daylight saving.
 const bkkMidnight = (d: Date) => {
@@ -288,12 +288,12 @@ export async function loadActivity(limit = 6): Promise<Activity[]> {
   return all.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, limit);
 }
 
-const timeOfDay = new Intl.DateTimeFormat('en-GB', {
+const timeOfDay = lazyDateFormat('en-GB', {
   timeZone: TZ,
   hour: '2-digit',
   minute: '2-digit',
 });
-const shortDate = new Intl.DateTimeFormat('en-GB', {
+const shortDate = lazyDateFormat('en-GB', {
   timeZone: TZ,
   day: 'numeric',
   month: 'short',

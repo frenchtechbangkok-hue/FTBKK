@@ -8,7 +8,7 @@ import { hostedSpeakers, peopleByGroup } from '../lib/queries';
 import { HOSTED_SPEAKERS_LIMIT } from '../lib/speakers';
 import ContactForm from '../components/ContactForm.astro';
 import { handleContactForm, topicFromQuery, type ContactResult } from '../lib/contact';
-import { renderMarkdown } from '../lib/markdown';
+import { markdownHtmlMany } from '../lib/markdown-cache';
 
 const settings = await getSettings();
 const [board, institutional, speakers] = await Promise.all([
@@ -16,8 +16,10 @@ const [board, institutional, speakers] = await Promise.all([
   peopleByGroup('institutional'),
   hostedSpeakers(HOSTED_SPEAKERS_LIMIT),
 ]);
-const intro = renderMarkdown(settings.aboutIntro, { breaks: true });
-const community = renderMarkdown(settings.communityText, { breaks: true });
+const [intro, community] = await markdownHtmlMany([
+  { md: settings.aboutIntro, breaks: true },
+  { md: settings.communityText, breaks: true },
+]);
 const paths = settings.joinPaths;
 const external = (href: string) => /^https?:/.test(href);
 

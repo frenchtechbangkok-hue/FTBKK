@@ -22,7 +22,8 @@ import { hasRecap, videoEmbed, videoSite } from '../../../lib/recap';
 import { recapFiguresFor } from '../../../lib/recap-stats';
 import { groupSponsors, joinNames, showSponsor } from '../../../lib/sponsors';
 import { formatEventDate, mediaUrl } from '../../../lib/format';
-import { plainText, renderMarkdown } from '../../../lib/markdown';
+import { plainText } from '../../../lib/markdown';
+import { markdownHtml } from '../../../lib/markdown-cache';
 import { clientIp, fieldErrors, formToObject } from '../../../lib/forms';
 import { verifyTurnstile } from '../../../lib/turnstile';
 import { rateLimit } from '../../../lib/ratelimit';
@@ -79,6 +80,7 @@ const [nextEvent] = upcoming
   : (await upcomingEvents(2)).filter((e) => e.id !== event.id && e.status !== 'cancelled');
 // Imported Wix descriptions can end with the label of Wix's collapse button.
 const bodyMd = event.bodyMd.replace(/\s*\**\s*Show (?:More|Less)\s*\**\s*$/i, '');
+const bodyHtml = await markdownHtml(bodyMd);
 const description =
   event.summary ||
   plainText(bodyMd) ||
@@ -421,7 +423,7 @@ if (isPost || invite || previewToken) privatePage(Astro);
       </div>
     </header>
     <div class="container-page grid gap-10 py-12 md:grid-cols-5">
-      <div class="prose max-w-none break-words md:col-span-3" set:html={renderMarkdown(bodyMd)} />
+      <div class="prose max-w-none break-words md:col-span-3" set:html={bodyHtml} />
       <aside class="self-start md:sticky md:top-24 md:col-span-2">
         {event.status === 'cancelled' ? (
           <Alert tone="danger">This event has been cancelled.</Alert>

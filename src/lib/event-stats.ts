@@ -1,6 +1,7 @@
 // Reports > Events and attendance, computed in memory from events, registrations, feedback and
 // members: one row per event, totals for a period and an event type, and one event in detail.
 
+import { lazyDateFormat } from './format';
 import { DAY_MS } from './lifecycle';
 import { eventKind, type EventKind } from './event-covers';
 import { feedbackSummary, type FeedbackSummary } from './feedback';
@@ -485,7 +486,7 @@ export function pace(row: EventRow, rows: EventRow[], regs: StatRegistration[], 
   };
 }
 
-const slot = new Intl.DateTimeFormat('en-GB', {
+const slot = lazyDateFormat('en-GB', {
   hour: '2-digit',
   minute: '2-digit',
   hour12: false,

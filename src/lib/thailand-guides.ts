@@ -4,13 +4,12 @@
 // related must be confirmed with a professional before acting on it. The content lives here in
 // code on purpose (no admin editor).
 
+import { dayLabel } from './format';
+
 export const GUIDE_CHECKED_ON = '2026-10-07';
 
 /** GUIDE_CHECKED_ON as shown on the pages: "7 October 2026". */
-export const GUIDE_CHECKED_LABEL = new Date(`${GUIDE_CHECKED_ON}T00:00:00Z`).toLocaleDateString(
-  'en-GB',
-  { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' },
-);
+export const GUIDE_CHECKED_LABEL = dayLabel(GUIDE_CHECKED_ON);
 
 export interface Source {
   label: string;

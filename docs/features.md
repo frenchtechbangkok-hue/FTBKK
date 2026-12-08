@@ -9,7 +9,10 @@ screen by screen for the team.
 - **Speed and CPU time**: public pages are kept an hour at Cloudflare's edge and the whole edge
   cache is cleared whenever something is saved (admin edits, forms, the daily cron, a sent
   newsletter), so edits still show at once; bots probing for WordPress/PHP/.env files get a tiny
-  404 before Astro. Details in docs/deploy.md section 10.
+  404 before Astro. Pages built by the Worker are kept light (26.12.09): shared date formatters,
+  Markdown texts stored as HTML in D1 (`markdown_cache`, so a fresh Worker rarely loads the
+  Markdown parser), the email/cron code loaded only when used, and a cron run that has nothing to
+  send does one query. Details and the Workers Free plan check in docs/deploy.md section 10.
 - **Home**, after the board's mockup: a full-width photo hero (the Bangkok skyline until another
   is uploaded; words between \*stars\* in the heading show in red); "About us" with the first
   paragraph of About, the values, an arched photo and four items with icons (Connect talent,

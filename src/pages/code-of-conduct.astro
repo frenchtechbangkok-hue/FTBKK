@@ -1,11 +1,11 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getSettings } from '../lib/settings';
-import { renderMarkdown } from '../lib/markdown';
+import { markdownHtml } from '../lib/markdown-cache';
 import { fillCodeOfConduct } from '../lib/code-of-conduct';
 
 const settings = await getSettings();
-const html = renderMarkdown(fillCodeOfConduct(settings.codeOfConduct, settings.contactEmail));
+const html = await markdownHtml(fillCodeOfConduct(settings.codeOfConduct, settings.contactEmail));
 ---
 
 <BaseLayout

@@ -397,6 +397,42 @@ must-revalidate`, so they always ask again. Every saved change clears the whole 
   second says `HIT`. `curl -sI https://french-tech-bangkok.com/member` says `BYPASS` or no status.
 - **Cost**: with the cache on, every request (static files too) counts as a Workers request
   (10 million a month included in Workers Paid), but cached answers use no CPU time.
+- **CPU time of the pages the Worker builds** (26.12.09). Observability (Worker > Observability,
+  `median`, `p99` and `max` of `$workers.cpuTimeMs`, grouped by `$workers.event.request.url`)
+  showed in early December 2026 a median of 5–15 ms and peaks of 100–190 ms, on blog posts,
+  event pages and heavy admin pages: with the site's traffic most page builds run on a fresh
+  Worker, which first had to load and warm up all its code. What keeps it down:
+  - Dates: `dateFormat()` / `lazyDateFormat()` in `src/lib/format.ts` share one
+    `Intl.DateTimeFormat` per format. Never write `new Intl.DateTimeFormat(...)` or
+    `toLocaleDateString(..., { timeZone })` in a page or a loop: each one costs ~0.1–0.3 ms, and
+    the events page was spending ~30 ms on them.
+  - Markdown: public pages call `markdownHtml()` / `markdownHtmlMany()`
+    (`src/lib/markdown-cache.ts`), which read the HTML from the D1 table `markdown_cache` (one
+    query per page) and only load marked + sanitize-html (`src/lib/markdown-render.ts`, ~40 ms on
+    a fresh Worker) for a text never shown before. Emails and admin previews still call
+    `renderMarkdown()` directly. Bump `RENDER_VERSION` there when the rendering changes. postcss
+    (pulled in by sanitize-html for `style=""`, which is never allowed) is replaced by a stub in
+    the Worker build (`astro.config.mjs`).
+  - `src/worker.ts` imports only what every request needs; the webhooks, email links and the cron
+    load their code (the whole email and newsletter stack) on first use.
+  - The cron (every 5 minutes) first asks D1 whether a newsletter, social post or event email is
+    due (`somethingDue()` in `src/lib/cron.ts`), and loads the jobs (`src/lib/cron-jobs.ts`) only
+    then or for the daily run.
+  - `getDb()` keeps one Drizzle client per Worker instead of one per call.
+    Measured locally (`wrangler dev` + the V8 profiler): events list 63 → 20 ms, blog list 40 → 22
+    ms, a blog post on a fresh Worker 140 → 88 ms (Astro itself is most of what's left).
+- **Workers Free plan check** (10 ms CPU per request and per cron run, 50 subrequests per
+  invocation, 100,000 requests a day, Workers Caching included; Cloudflare tolerates occasional
+  overruns but stops a Worker that is over all the time):
+  - Public pages served from the edge cache: no Worker run, fine. Pages built by the Worker:
+    typically within 10 ms once warm; a fresh Worker still spends more than that loading Astro,
+    which Free tolerates only occasionally.
+  - Cron runs with nothing to do: fine (one query). The daily run at 09:00 (reminders, directory,
+    Sunday backup of all tables to R2) and runs that send: over 10 ms.
+  - Not compatible: sending a newsletter or a community email to more than ~45 people in one go
+    (Amazon SES and Resend are called per person or per 100, and each call is a subrequest; Free
+    allows 50 per invocation), the Sunday backup, CSV exports and the Dashboards and insights pages
+    over long periods. These need Workers Paid ($5 a month) or a slower, chunked sending design.
 
 ## Backups and restore
 
