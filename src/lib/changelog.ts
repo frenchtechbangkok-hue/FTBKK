@@ -22,6 +22,7 @@ export const RELEASES: Release[] = [
   {
     version: '26.12.11',
     date: '2026-12-10',
+    pr: 161,
     title: 'Write an event recap with AI',
     summary:
       'Blog posts has a new "Write an event recap with AI" button: pick a past event, say what to highlight and add the recording or its transcript if you have one, and the AI drafts a full recap article with the key insights, recap photos and slide pages, from the event description, speakers, slides, figures and the attendees in totals only (never their names), saved as a draft for you to check and publish.',
