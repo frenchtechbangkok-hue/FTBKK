@@ -26,6 +26,7 @@ import { fieldErrors, formToObject } from '../../../lib/forms';
 import { IMAGE_TYPES, storeUpload } from '../../../lib/uploads';
 import { BADGES, MANUAL_BADGES, ORG_STATUSES } from '../../../lib/directory';
 import { formatDate, slugify } from '../../../lib/format';
+import { siteUrl } from '../../../lib/site';
 
 const db = getDb();
 const actor = Astro.locals.adminEmail ?? 'admin';
@@ -35,6 +36,8 @@ if (!isNew) {
   org = await orgById(Number(Astro.params.id));
   if (!org) return Astro.redirect('/admin/ecosystem?tab=all');
 }
+
+const claimLink = org ? siteUrl(`/ecosystem/${org.slug}/claim`) : '';
 
 let errors: Record<string, string> = {};
 let values: Record<string, unknown> = org
@@ -349,6 +352,36 @@ const badges = (values.badges as string[] | undefined) ?? [];
           <Button type="submit" name="action" value="invite" variant="secondary" size="sm">
             Send invitation
           </Button>
+        </div>
+        <div class="mt-3 grid gap-2 border-t border-line pt-4 text-sm">
+          <h3 class="text-base">Or send the link yourself</h3>
+          <p class="text-muted">
+            The invitation link for {org.name}: copy it and send it by email or WhatsApp. It opens
+            the claim form for this listing; they still verify their email and you approve the
+            claim.
+          </p>
+          <input
+            type="text"
+            readonly
+            value={claimLink}
+            aria-label={`Invitation link for ${org.name}`}
+            class="w-full min-w-0 rounded border border-line bg-surface px-2 py-1 text-xs"
+          />
+          <div>
+            <Button type="button" size="sm" data-copy={claimLink}>
+              Copy link
+            </Button>
+          </div>
+          {org.status !== 'published' && (
+            <p class="text-danger">
+              The listing is not published yet, so the link shows "page not found" until it is.
+            </p>
+          )}
+          {org.ownerEmails.length > 0 && (
+            <p class="text-muted">
+              This listing already has owners, so the claim form will say it is claimed.
+            </p>
+          )}
         </div>
       </form>
       <form
