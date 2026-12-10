@@ -1,6 +1,6 @@
 ---
 import { CONNECT, SELECT, TALK, eventKind, seriesFor } from '../../../lib/event-covers';
-import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import EventTabs from '../../../components/admin/EventTabs.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import FormField from '../../../components/FormField.astro';
@@ -126,12 +126,20 @@ if (isNew && fromId) {
 const PHOTO_MAX = 5 * 1024 * 1024;
 const SLIDES_MAX = 20 * 1024 * 1024;
 const PDF_TYPES = ['application/pdf'];
+// Published posts, plus the draft already linked (a recap written with AI links its draft): it
+// shows on the event page once published.
 const writeUps = event
-  ? await db
-      .select({ id: posts.id, title: posts.title })
-      .from(posts)
-      .where(eq(posts.status, 'published'))
-      .orderBy(desc(posts.publishedAt))
+  ? (
+      await db
+        .select({ id: posts.id, title: posts.title, status: posts.status })
+        .from(posts)
+        .where(
+          event.recap?.postId
+            ? or(eq(posts.status, 'published'), eq(posts.id, event.recap.postId))
+            : eq(posts.status, 'published'),
+        )
+        .orderBy(desc(posts.publishedAt))
+    ).map((p) => ({ id: p.id, title: p.status === 'draft' ? `${p.title} (draft)` : p.title }))
   : [];
 let recapErrors: Record<string, string> = {};
 let recapValues: Record<string, unknown> = {
@@ -1696,7 +1704,7 @@ const inviteLink =
             value={rstr('postId')}
             error={recapErrors.postId}
             options={writeUps.map((p) => ({ value: String(p.id), label: p.title }))}
-            hint='Published posts only. Write the post first, then pick it here. Leave on "Choose…" for none.'
+            hint='Published posts, or the draft written with AI (shown on the event page once published). Write the post first, then pick it here. Leave on "Choose…" for none.'
           />
         </div>
         <div>

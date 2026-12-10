@@ -114,6 +114,30 @@ The **Dashboard** greets you and says when the next event is. Then, from top to 
   still see it.
 - Old posts can be deleted at the bottom of the page.
 
+### Write an event recap with AI
+
+**Blog posts > Write an event recap with AI** drafts a recap article of a past event for you.
+
+1. **Past event**: pick it. The list shows what its Recap tab already has (photos, slides, video
+   link). Upload the slides (PDF) and photos in the event's Recap tab first: the AI reads the
+   slides and can use both as pictures.
+2. **What should the post say or highlight?**: a few lines, such as the points to stress, people
+   to thank, what comes next. Empty gives a balanced recap.
+3. **Recording** (optional): choose the video or audio file of the talk and press **Transcribe**.
+   Your browser takes the sound out and the transcript appears a minute at a time (keep the page
+   open). Up to about 90 minutes or 500 MB; for longer, export the sound only (m4a or mp3). You can
+   also paste a transcript, for example from YouTube (… under the video > Show transcript). Correct
+   names in the transcript before writing.
+4. Choose the language of the post, whether to add slide pages as pictures, and whether to draw an
+   AI cover illustration (abstract, no people). Then **Write the draft**: it takes one to two
+   minutes, then the draft opens in the editor.
+
+The AI sees the attendees only as totals (kinds of job, sectors, ratings) and the themes of their
+feedback, never a name, email or company, and it is told never to quote an attendee: only speakers,
+hosts and partners are named. It still makes mistakes: **check every fact, figure and quote**, add
+the authors and categories, then publish. The draft becomes the event's **Blog write-up** if the
+event had none, and shows on the event page once published.
+
 ## Files
 
 Every uploaded PDF, with where it is used. Copy a link, upload new ones, or delete a file nothing

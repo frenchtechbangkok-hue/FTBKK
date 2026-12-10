@@ -35,6 +35,11 @@
       "bucket_name": "ftbkk-media",
     },
   ],
+  // Workers AI: writes event recap posts (Admin > Blog posts > Write an event recap with AI) and
+  // transcribes their recordings; src/lib/ai-recap.ts names the models.
+  "ai": {
+    "binding": "AI",
+  },
   "vars": {
     // Cloudflare Zero Trust team domain(s), comma-separated (the French Tech account's team; add the
     // new name here, comma-separated, before renaming the team).

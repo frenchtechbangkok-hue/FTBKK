@@ -420,6 +420,7 @@ export function describeAction(row: LogRow, names: LogNames = emptyNames()): Des
           return P(`Moved the author line of ${plural(num(a.ids), 'post')}`);
         const p = post();
         if (action === 'create') return P('Created the post ', p);
+        if (action === 'ai-recap') return P('Had AI write the draft recap post ', p);
         if (action === 'update') return P('Edited the post ', p);
         if (action === 'delete') return P('Deleted the post ', p);
         break;
