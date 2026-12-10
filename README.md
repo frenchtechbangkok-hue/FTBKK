@@ -46,7 +46,7 @@ are no roles. The menu:
 | **Events**                  | Events, registrations, check-in at the door from a phone                                                                                                                           |
 | **Community**               | Members, contacts (filters, tags, groups, merge duplicates), messages                                                                                                              |
 | **Ecosystem**               | Listings to review, all listings, partners, renewals                                                                                                                               |
-| **Website**                 | Blog posts, files, page texts, board and speakers, guide pages                                                                                                                     |
+| **Website**                 | Blog posts (event recaps drafted by AI), files, page texts, board and speakers, guide pages                                                                                        |
 | **Emails and social media** | Newsletters (block builder, scheduled, own figures), Email the community, scheduled social media posts on LinkedIn, Facebook and Instagram (how to connect them), automatic emails |
 | **Dashboards and insights** | Events and attendance, membership, website traffic (Cloudflare, plus visits from the site's emails), newsletters, emails sent (Resend and SES), Cloudflare usage                   |
 | **Settings**                | General, membership switches, weekly summary, event covers, social links, email delivery                                                                                           |

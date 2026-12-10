@@ -465,6 +465,30 @@ screen by screen for the team.
   stored. Drafts and scheduled posts have an admin-only preview at `/admin/posts/<id>/preview`
   (same `PostPage` component as `/blog/<slug>`, preview band, noindex, no-store), linked as
   "Preview the page" from the editor.
+- **Event recaps written with AI** (Blog posts > **Write an event recap with AI**,
+  `/admin/posts/ai-recap`): pick a past event, say what to highlight, optionally add the recording,
+  and Workers AI writes a draft post. Model: DeepSeek V4.1 Flash (`@cf/deepseek-ai/deepseek-v4.1-flash-1017`,
+  1M-token context, about $0.02 a post, needs Workers Paid), falling back to GPT-OSS 120B
+  (`@cf/openai/gpt-oss-120b`, works on Workers Free) when it fails; names in `src/lib/ai-recap.ts`.
+  The model reads the event's description, speakers, hosts and partners, its recap figures, the
+  attendees **in aggregate only** (kinds of job from job titles, member profiles and sectors, how
+  they heard, ratings), the themes of feedback comments and registration notes (cleaned of emails,
+  phones, links and handles, never to be quoted), the text of the recap PDF slides (Workers AI
+  `toMarkdown`, free for PDFs) and the transcript. It never sees names, emails or companies of
+  attendees (PDPA); the answer is cleaned of contact details again. **Recordings**: the admin's
+  browser decodes the video or audio file (Web Audio, 16 kHz mono), cuts it into one-minute WAV
+  pieces and sends each to `/api/admin/ai-recap/transcribe` (Whisper large v3 turbo, $0.0005 a
+  minute); the file itself is never uploaded, so the Worker's CPU stays small. A transcript can be
+  pasted instead (YouTube, Zoom). Video links (YouTube) can't be watched by the AI. **Visuals**:
+  the model places up to three recap photos (`{{photo: N}}`) and three PDF slide pages
+  (`{{slide: D, page P}}`); the browser renders those pages with pdf.js, uploads them and
+  `/api/admin/ai-recap/slides` puts them in the draft. An optional cover illustration is drawn by
+  FLUX.1 schnell (abstract, no people); otherwise the cover is the first recap photo or the event
+  cover. `/api/admin/ai-recap/draft` answers in JSON lines (progress, a keep-alive every 15 s while
+  the model writes, then the post id), saves the post as a draft and links it as the event's
+  write-up when the event has none (the event's recap form then lists that draft). These calls
+  don't purge the edge cache. Usage counts against the account's Workers AI allowance (10,000
+  neurons a day free; a recap with an hour of recording uses about 4,000).
 - **Share images and social media** (Admin > Emails and social media > Social media posts): every event and blog post gets a
   1200x630 share image (official logo, red label, title, date and venue or byline, its photo),
   used as `og:image` so LinkedIn, Facebook and WhatsApp previews look right. The admin's browser
