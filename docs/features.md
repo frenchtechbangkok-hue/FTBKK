@@ -419,6 +419,10 @@ screen by screen for the team.
   page; `organisations.admin_notes`, never shown on the site), also shown in the review queue.
   "Founded (year)" is optional and accepts 1800 up to the current year, checked when the form is
   sent (not when the Worker starts, when its clock still reads 1970).
+  On a listing's admin page, "Invite someone to claim it" emails the claim link
+  (`/ecosystem/<slug>/claim`, `inviteToClaim()`), and "Or send the link yourself" shows the same
+  link with a Copy button so the team can send it personally; either way the person verifies
+  their email and the team approves the claim.
 - **Partners**: any listing can be a partner of La French Tech Bangkok, in a partner group
   (institutional, corporate, investors and VCs, coworkings and venues, hospitality, experts, schools
   and universities, community and media by default; the admin can add, rename, reorder and remove

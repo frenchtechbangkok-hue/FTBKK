@@ -507,7 +507,9 @@ uses any more.
   (only for a group with no partners; move its partners first). Then **Save groups**.
 - **Renewals**: owners confirm their listing once a year (reminders at 30 and 14 days before and on
   the day). Unconfirmed listings are hidden 30 days later and deleted after 12 months. Unclaimed
-  listings get no reminders: use **Send** to invite someone you know there to claim it.
+  listings get no reminders: on the listing's page, **Send invitation** emails someone you know
+  there a link to claim it, or **Copy link** under "Or send the link yourself" to send that
+  link personally (email, WhatsApp). They still verify their email and you approve the claim.
 
 The team also gets an email for each new request, and the directory is part of the weekly
 summary (see Emails > Weekly summary below), at the addresses in Settings > General > Admin

@@ -20,6 +20,13 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
+    version: '26.12.10',
+    date: '2026-12-10',
+    title: "Copy a listing's claim link to send it yourself",
+    summary:
+      'On a listing\'s admin page, next to "Invite someone to claim it", a Copy link button gives the claim link for that company so you can send it personally by email or WhatsApp, and the Renewal date field (and every other date field) no longer sticks out of its box on iPhones.',
+  },
+  {
     version: '26.12.09',
     date: '2026-12-08',
     pr: 159,
