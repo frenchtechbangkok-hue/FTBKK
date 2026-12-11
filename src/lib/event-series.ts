@@ -58,6 +58,27 @@ export async function seriesBySlug(slug: string, now = new Date()): Promise<Even
   return { name: mine[0]!.series, slug, events: mine };
 }
 
+/**
+ * Where /events/series/<slug> sends people once it has fewer than two coming events (links in
+ * emails and posts outlive the first event): the one event still to come, otherwise the series'
+ * latest event. Null when no published event carries that series.
+ */
+export async function seriesFallbackPath(slug: string, now = new Date()): Promise<string | null> {
+  const all = (
+    await getDb()
+      .select()
+      .from(events)
+      .where(eq(events.status, 'published'))
+      .orderBy(asc(events.startsAt))
+  ).filter(
+    (e) => e.listed && !e.inviteOnly && seriesCanCombine(e.series) && seriesSlug(e.series) === slug,
+  );
+  const next =
+    combinable(all, now)[0] ?? all.filter((e) => e.startsAt.getTime() > now.getTime())[0];
+  const target = next ?? all.at(-1);
+  return target ? `/events/${target.slug}` : null;
+}
+
 /** The series an event belongs to, when it has a combined registration (for its page's link). */
 export async function seriesOf(event: Pick<Event, 'series'>, now = new Date()) {
   if (!seriesCanCombine(event.series)) return null;

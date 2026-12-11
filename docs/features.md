@@ -559,7 +559,9 @@ screen by screen for the team.
 - **One registration for a series**: events whose type is Other with the same series name (e.g.
   "FT Exchange") get `/events/series/<slug of the name>` (`src/lib/event-series.ts`,
   `src/pages/events/series/[slug].astro`) as soon as two of them are coming, published, listed, not
-  private and take registrations. Connect, Talk and Select never do. The page shows the events'
+  private and take registrations. Connect, Talk and Select never do. With fewer than two left,
+  the address redirects (302, `seriesFallbackPath`) to the one event still coming, or after the
+  last one to the series' latest event, so links in sent emails and posts never end on a 404. The page shows the events'
   cards and the same registration box as an event page (members by email, newcomers through the
   free membership form, past attendees through the prefilled claim link). A member is registered
   for each event still open, one by one through `registerForEvent`, so every event sends its own

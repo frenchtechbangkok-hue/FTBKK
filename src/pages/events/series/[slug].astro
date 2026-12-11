@@ -28,6 +28,7 @@ import {
 import {
   registerForAll,
   seriesBySlug,
+  seriesFallbackPath,
   seriesLabel,
   seriesPath,
   type SeriesOutcome,
@@ -36,8 +37,13 @@ import {
 // One registration for every coming event of a series (lib/event-series.ts): the same steps as
 // an event page's registration box, and each event then gets its own registration and emails.
 const now = new Date();
-const series = await seriesBySlug((Astro.params.slug ?? '').slice(0, 100), now);
-if (!series) return Astro.rewrite('/404');
+const slug = (Astro.params.slug ?? '').slice(0, 100);
+const series = await seriesBySlug(slug, now);
+if (!series) {
+  // Fewer than two events left to register for: send the link on to the series' own event.
+  const fallback = await seriesFallbackPath(slug, now);
+  return fallback ? Astro.redirect(fallback, 302) : Astro.rewrite('/404');
+}
 const settings = await getSettings();
 const states = await Promise.all(
   series.events.map(async (e) =>

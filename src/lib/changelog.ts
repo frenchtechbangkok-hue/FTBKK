@@ -20,6 +20,13 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
+    version: '26.12.12',
+    date: '2026-12-11',
+    title: 'Series links keep working after the first event',
+    summary:
+      'Once a series has only one event left to register for, its "one registration" page (for example /events/series/ft-exchange) now opens that event instead of a "page not found"; after the last event it opens the latest one.',
+  },
+  {
     version: '26.12.11',
     date: '2026-12-10',
     pr: 161,
