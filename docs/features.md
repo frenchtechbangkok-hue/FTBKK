@@ -423,6 +423,17 @@ screen by screen for the team.
   (`/ecosystem/<slug>/claim`, `inviteToClaim()`), and "Or send the link yourself" shows the same
   link with a Copy button so the team can send it personally; either way the person verifies
   their email and the team approves the claim.
+  Categories (`CATEGORIES` in `lib/directory.ts`, keys stored in `organisations.category`): French
+  startups, French companies in Thailand, French-speaking service providers, Thai startups, Thai
+  companies, Thai service providers, investors, incubators and coworkings, schools and
+  universities, institutions.
+  **Named owner**: the Get listed form (`/ecosystem/submit`) and the claim form ask for a required
+  first name and family name and the person's own email; shared mailboxes (info@, contact@,
+  sales@…, `SHARED_MAILBOXES`/`personalEmail` in `lib/forms.ts`) are refused. The name is saved as
+  `organisations.owner_name` (migration 0056; an approved claim sets it when the listing had no
+  named owner) and shows in To review ("Submitted by", "Current owners"), the listings table and
+  the listing's admin page, where the team can edit it. The confirmation email greets the first
+  name. Email verification and the moderator's approval are unchanged.
 - **Partners**: any listing can be a partner of La French Tech Bangkok, in a partner group
   (institutional, corporate, investors and VCs, coworkings and venues, hospitality, experts, schools
   and universities, community and media by default; the admin can add, rename, reorder and remove

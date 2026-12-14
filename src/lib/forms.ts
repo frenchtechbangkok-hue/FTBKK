@@ -28,6 +28,59 @@ export const email = z
   .email('Enter a valid email address.')
   .max(200)
   .transform((s) => s.toLowerCase());
+
+/**
+ * Shared mailboxes (info@, contact@, sales@…): they belong to a team, not a person, so they are
+ * refused where we need one named person, such as the owner of an ecosystem listing.
+ */
+export const SHARED_MAILBOXES = [
+  'accounts',
+  'admin',
+  'bonjour',
+  'booking',
+  'business',
+  'careers',
+  'contact',
+  'contactus',
+  'enquiries',
+  'enquiry',
+  'hello',
+  'help',
+  'hr',
+  'info',
+  'inquiries',
+  'inquiry',
+  'jobs',
+  'mail',
+  'marketing',
+  'no-reply',
+  'noreply',
+  'office',
+  'partnership',
+  'partnerships',
+  'press',
+  'sales',
+  'service',
+  'support',
+  'team',
+];
+
+/** True for a shared address like info@acme.com or contact.th@acme.com. */
+export function isSharedMailbox(address: string) {
+  const local = address.split('@')[0]?.toLowerCase() ?? '';
+  const head = local.split(/[.+_-]/)[0] ?? '';
+  return SHARED_MAILBOXES.includes(local) || SHARED_MAILBOXES.includes(head);
+}
+
+/** The email of one person: shared mailboxes (info@, contact@…) are refused. */
+export const personalEmail = email.refine(
+  (s) => !isSharedMailbox(s),
+  'Use your own email address, not a shared one like info@ or contact@.',
+);
+
+/** A first or family name. */
+export const personName = (message: string) => z.string().trim().min(1, message).max(60);
+
 export const optionalText = (max = 200) =>
   z
     .string()

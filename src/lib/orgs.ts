@@ -9,7 +9,7 @@ import {
   partnerGroupList,
   type PartnerGroupRow,
 } from './directory';
-import { email, optionalText, optionalUrl } from './forms';
+import { email, optionalText, optionalUrl, personName, personalEmail } from './forms';
 import { getSettings, type Settings } from './settings';
 import { sendEmail } from './email';
 import { renderTemplate } from './email-templates';
@@ -55,8 +55,9 @@ export const OrgFields = z.object({
 });
 
 export const SubmitSchema = OrgFields.extend({
-  ownerEmail: email,
-  submitterName: z.string().min(1, 'Tell us your name.').max(120),
+  ownerFirstName: personName('Enter your first name.'),
+  ownerLastName: personName('Enter your family name.'),
+  ownerEmail: personalEmail,
   consentPublish: z.literal(true, { error: 'You need to agree to publication.' }),
   consentReconfirm: z.literal(true, { error: 'You need to agree to the yearly reconfirmation.' }),
 });
@@ -65,6 +66,9 @@ export const SubmitSchema = OrgFields.extend({
 export const REVIEWED_FIELDS = ['name', 'category', 'logoKey', 'website'] as const;
 
 export const ORG_ARRAY_FIELDS = ['sectors'];
+
+/** "Somchai Jaidee": the owner's name as saved on the listing. */
+export const fullName = (first: string, last: string) => `${first.trim()} ${last.trim()}`.trim();
 
 import { siteUrl } from './site';
 export { siteUrl };

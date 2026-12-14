@@ -9,8 +9,15 @@ import Alert from '../../../components/Alert.astro';
 import Turnstile from '../../../components/Turnstile.astro';
 import { getDb } from '../../../db';
 import { claims } from '../../../db/schema';
-import { orgBySlug, emailDomainMatches, siteUrl } from '../../../lib/orgs';
-import { clientIp, email, fieldErrors, formToObject, optionalText } from '../../../lib/forms';
+import { orgBySlug, emailDomainMatches, fullName, siteUrl } from '../../../lib/orgs';
+import {
+  clientIp,
+  fieldErrors,
+  formToObject,
+  optionalText,
+  personName,
+  personalEmail,
+} from '../../../lib/forms';
 import { verifyTurnstile } from '../../../lib/turnstile';
 import { rateLimit } from '../../../lib/ratelimit';
 import { issueToken } from '../../../lib/tokens';
@@ -30,8 +37,9 @@ if (Astro.request.method === 'POST' && !claimed) {
   const ip = clientIp(Astro.request);
   const parsed = z
     .object({
-      email,
-      name: z.string().min(1, 'Enter your name.').max(120),
+      email: personalEmail,
+      firstName: personName('Enter your first name.'),
+      lastName: personName('Enter your family name.'),
       role: optionalText(120),
     })
     .safeParse(values);
@@ -50,7 +58,7 @@ if (Astro.request.method === 'POST' && !claimed) {
       .values({
         orgId: org.id,
         email: parsed.data.email,
-        name: parsed.data.name,
+        name: fullName(parsed.data.firstName, parsed.data.lastName),
         role: parsed.data.role,
         domainMatches: emailDomainMatches(parsed.data.email, org.website),
       })
@@ -97,23 +105,34 @@ privatePage(Astro);
             company's domain speeds up the approval.
           </p>
           {errors.form && <Alert tone="danger">{errors.form}</Alert>}
-          <FormField
-            name="name"
-            label="Your name"
-            required
-            value={values.name as string}
-            error={errors.name}
-            autocomplete="name"
-          />
+          <div class="grid gap-4 sm:grid-cols-2">
+            <FormField
+              name="firstName"
+              label="First name"
+              required
+              value={values.firstName as string}
+              error={errors.firstName}
+              autocomplete="given-name"
+            />
+            <FormField
+              name="lastName"
+              label="Family name"
+              required
+              value={values.lastName as string}
+              error={errors.lastName}
+              autocomplete="family-name"
+            />
+          </div>
           <FormField name="role" label="Your role" value={values.role as string} />
           <FormField
             name="email"
-            label="Work email"
+            label="Your personal work email"
             type="email"
             required
             value={values.email as string}
             error={errors.email}
             autocomplete="email"
+            hint="Your own address, not a shared one like info@ or contact@: you become the named owner of the listing."
           />
           <Turnstile />
           <div>
