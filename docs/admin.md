@@ -511,6 +511,9 @@ uses any more.
   change its owners or hide it. Hiding is better than deleting. The **Member** badge is not a
   checkbox: it shows by itself when **Company membership** is "Member" (and goes away when the
   membership lapses).
+  Each listing has a named **Owner** (first and family name), given on the Get listed or claim
+  form with the person's own email (shared addresses like info@ or contact@ are refused). It shows
+  in To review, in the Owners column and on the listing's page, where you can correct it.
   The **Team notes** box (in the list and at the top of the listing's page) keeps a private note:
   who you spoke to, follow-ups, context for the board. Only the team sees it, it also shows on the
   listing's cards in To review, and the search covers it. Click **Save note** to keep it.

@@ -114,6 +114,7 @@ if (Astro.request.method === 'POST') {
             : (org?.memberSince ?? null),
         renewalDueAt: x.renewalDueAt,
         ownerEmails: x.ownerEmails,
+        ownerName: x.ownerName,
         logoKey: logo.key ?? (values.removeLogo ? null : (org?.logoKey ?? null)),
         updatedAt: new Date(),
       };
@@ -313,6 +314,13 @@ const badges = (values.badges as string[] | undefined) ?? [];
             { value: 'member', label: 'Member' },
             { value: 'lapsed', label: 'Lapsed' },
           ]}
+        />
+        <FormField
+          name="ownerName"
+          label="Owner (first and family name)"
+          value={str('ownerName')}
+          error={errors.ownerName}
+          hint="The named person who answers for the listing: from the Get listed or claim form."
         />
         <FormField
           name="ownerEmails"

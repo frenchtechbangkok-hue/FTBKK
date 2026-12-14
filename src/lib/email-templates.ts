@@ -380,7 +380,10 @@ export const EMAIL_TEMPLATES: Record<TemplateKey, EmailTemplateDef> = {
     subject: 'Confirm your listing request for {org}',
     body: "Hi {name}, thanks for adding {org} to La French Tech Bangkok's ecosystem directory.\n\nPlease confirm your email address. We review every request and aim to answer within 5 days.\n\nThis link expires in 7 days.",
     buttonLabel: 'Confirm my email',
-    placeholders: [{ ...P.name, description: 'The name of the person who submitted it' }, D.org],
+    placeholders: [
+      { ...P.name, description: 'The first name of the person who submitted it' },
+      D.org,
+    ],
     added: 'The confirmation link (the button).',
     preview: { buttonUrl: `${SITE}/ecosystem/verify` },
   },

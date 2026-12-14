@@ -20,6 +20,13 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
+    version: '26.12.13',
+    date: '2026-12-14',
+    title: 'Thai categories and a named owner for each listing',
+    summary:
+      'The Get listed form offers three new categories (Thai startups, Thai companies, Thai service providers) and asks for the first name, family name and own email of the person who owns the listing (info@ or contact@ addresses are refused); the name shows in the admin.',
+  },
+  {
     version: '26.12.12',
     date: '2026-12-11',
     pr: 162,

@@ -343,6 +343,9 @@ export const organisations = sqliteTable(
         'french_startup',
         'french_company',
         'service_provider',
+        'thai_startup',
+        'thai_company',
+        'thai_service_provider',
         'investor',
         'incubator_coworking',
         'school',
@@ -362,6 +365,8 @@ export const organisations = sqliteTable(
     foundedYear: integer('founded_year'),
     publicEmail: text('public_email'),
     ownerEmails: json<string[]>('owner_emails').notNull().default([]),
+    /** First and family name of the person who owns the listing (who submitted or claimed it). */
+    ownerName: text('owner_name'),
     status: text('status', {
       enum: ['unverified', 'pending', 'published', 'rejected', 'expired', 'hidden'],
     })

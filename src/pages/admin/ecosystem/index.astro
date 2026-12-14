@@ -280,7 +280,12 @@ const statusTone = (s: string) =>
               </td>
               <td>
                 {o.ownerEmails.length ? (
-                  o.ownerEmails.length
+                  <>
+                    {o.ownerName ?? o.ownerEmails.length}
+                    {o.ownerName && o.ownerEmails.length > 1 && (
+                      <span class="block text-xs text-muted">+{o.ownerEmails.length - 1}</span>
+                    )}
+                  </>
                 ) : (
                   <span class="text-muted">unclaimed</span>
                 )}
@@ -583,7 +588,10 @@ const statusTone = (s: string) =>
                 </td>
                 <td>
                   {o.ownerEmails.length ? (
-                    o.ownerEmails.join(', ')
+                    <>
+                      {o.ownerName && <span class="block font-semibold">{o.ownerName}</span>}
+                      {o.ownerEmails.join(', ')}
+                    </>
                   ) : (
                     <span class="text-muted">unclaimed</span>
                   )}

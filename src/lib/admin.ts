@@ -205,6 +205,7 @@ export const AdminOrgExtras = z.object({
   memberStatus: z.enum(['none', 'applied', 'member', 'lapsed']),
   renewalDueAt: optionalLocalDate,
   ownerEmails: z.array(z.email('Owner emails must be valid addresses.')).max(5).default([]),
+  ownerName: optionalText(120),
 });
 
 /** Sends the owner(s) their links after a moderator gave them access. */
@@ -293,16 +294,23 @@ export async function decideClaim(id: number, approve: boolean, reason: string, 
     const dates = org.renewalDueAt ? {} : renewalDates(new Date());
     await db
       .update(organisations)
-      .set({ ownerEmails: owners, ...dates, updatedAt: new Date() })
+      .set({
+        ownerEmails: owners,
+        // The claimant becomes the named owner unless the listing already has one.
+        ownerName: org.ownerEmails.length && org.ownerName ? org.ownerName : claim.name,
+        ...dates,
+        updatedAt: new Date(),
+      })
       .where(eq(organisations.id, org.id));
     await audit(
       actor,
       'claim_approve',
       'organisation',
       org.id,
-      { ownerEmails: org.ownerEmails },
+      { ownerEmails: org.ownerEmails, ownerName: org.ownerName },
       {
         ownerEmails: owners,
+        ownerName: org.ownerEmails.length && org.ownerName ? org.ownerName : claim.name,
       },
     );
     await sendOwnerWelcome({ ...org, ownerEmails: owners }, claim.email);

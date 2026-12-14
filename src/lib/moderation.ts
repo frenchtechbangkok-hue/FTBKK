@@ -40,7 +40,10 @@ export async function reviewItems(orgId?: number): Promise<ReviewItem[]> {
         ['Category', CATEGORIES[o.category].label],
         ['Website', show(o.website)],
         ['Pitch', show(o.pitch)],
-        ['Submitted by', show(o.ownerEmails)],
+        [
+          'Submitted by',
+          o.ownerName ? `${o.ownerName} (${show(o.ownerEmails)})` : show(o.ownerEmails),
+        ],
       ] as [string, string][],
     })),
     ...q.changes.map(({ change, org }) => ({
@@ -74,7 +77,12 @@ export async function reviewItems(orgId?: number): Promise<ReviewItem[]> {
             ? 'matches the website'
             : `does NOT match the website (${org.website ?? 'none'})`,
         ],
-        ['Current owners', org.ownerEmails.length ? org.ownerEmails.join(', ') : 'unclaimed'],
+        [
+          'Current owners',
+          org.ownerEmails.length
+            ? `${org.ownerName ? `${org.ownerName}, ` : ''}${org.ownerEmails.join(', ')}`
+            : 'unclaimed',
+        ],
       ] as [string, string][],
     })),
     ...q.applications.map(({ app, org }) => ({

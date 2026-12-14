@@ -12,7 +12,14 @@ import { organisations } from '../../db/schema';
 import { clientIp, fieldErrors, formToObject } from '../../lib/forms';
 import { verifyTurnstile } from '../../lib/turnstile';
 import { rateLimit } from '../../lib/ratelimit';
-import { ORG_ARRAY_FIELDS, SubmitSchema, audit, siteUrl, uniqueSlug } from '../../lib/orgs';
+import {
+  ORG_ARRAY_FIELDS,
+  SubmitSchema,
+  audit,
+  fullName,
+  siteUrl,
+  uniqueSlug,
+} from '../../lib/orgs';
 import { IMAGE_TYPES, storeUpload } from '../../lib/uploads';
 import { issueToken } from '../../lib/tokens';
 import { sendEmail } from '../../lib/email';
@@ -43,6 +50,7 @@ if (isPost) {
     if (logo.error) errors.logo = logo.error;
     if (parsed.success && !logo.error) {
       const d = parsed.data;
+      const ownerName = fullName(d.ownerFirstName, d.ownerLastName);
       const slug = await uniqueSlug(slugify(d.name));
       const [row] = await getDb()
         .insert(organisations)
@@ -65,17 +73,18 @@ if (isPost) {
           publicEmail: d.publicEmail,
           logoKey: logo.key,
           ownerEmails: [d.ownerEmail],
+          ownerName,
           status: 'unverified',
           submittedAt: new Date(),
         })
         .returning({ id: organisations.id });
       await audit(d.ownerEmail, 'submit', 'organisation', row!.id, null, {
         name: d.name,
-        submitter: d.submitterName,
+        submitter: ownerName,
       });
       const token = await issueToken('verify', d.ownerEmail, { orgId: row!.id });
       const w = await renderTemplate('directory.submit-confirm', {
-        name: d.submitterName,
+        name: d.ownerFirstName,
         org: d.name,
       });
       await sendEmail({
@@ -116,9 +125,9 @@ if (!!isPost) privatePage(Astro);
         <>
           <p class="mt-3 text-lg text-muted">
             The directory is open to every organisation that is part of French tech in Thailand:
-            startups, companies, service providers, investors, incubators, schools and institutions.
-            Listing is free. We review each request and ask you once a year to confirm it is still
-            accurate.
+            French and Thai startups, companies and service providers, investors, incubators,
+            schools and institutions. Listing is free. We review each request and ask you once a
+            year to confirm it is still accurate.
           </p>
           <form method="post" enctype="multipart/form-data" class="mt-8">
             {errors.form && (
@@ -133,27 +142,41 @@ if (!!isPost) privatePage(Astro);
             )}
             <OrgFormFields values={values} errors={errors} />
             <fieldset class="mt-8 grid gap-4">
-              <legend class="mb-2 text-lg font-bold text-navy">You</legend>
+              <legend class="mb-2 text-lg font-bold text-navy">
+                You, the owner of the listing
+              </legend>
+              <p class="-mt-2 text-sm text-muted">
+                We need one named person who answers for this listing: you receive the yearly
+                reminder and the link to update it.
+              </p>
               <div class="grid gap-4 sm:grid-cols-2">
                 <FormField
-                  name="submitterName"
-                  label="Your name"
+                  name="ownerFirstName"
+                  label="First name"
                   required
-                  value={values.submitterName as string}
-                  error={errors.submitterName}
-                  autocomplete="name"
+                  value={values.ownerFirstName as string}
+                  error={errors.ownerFirstName}
+                  autocomplete="given-name"
                 />
                 <FormField
-                  name="ownerEmail"
-                  label="Your email"
-                  type="email"
+                  name="ownerLastName"
+                  label="Family name"
                   required
-                  value={values.ownerEmail as string}
-                  error={errors.ownerEmail}
-                  autocomplete="email"
-                  hint="Private. Used to verify the request and to manage the listing."
+                  value={values.ownerLastName as string}
+                  error={errors.ownerLastName}
+                  autocomplete="family-name"
                 />
               </div>
+              <FormField
+                name="ownerEmail"
+                label="Your personal work email"
+                type="email"
+                required
+                value={values.ownerEmail as string}
+                error={errors.ownerEmail}
+                autocomplete="email"
+                hint="Your own address (like somchai@company.com), not a shared one like info@ or contact@. Private: used to verify the request and to manage the listing."
+              />
               <FormField
                 name="consentPublish"
                 type="checkbox"
