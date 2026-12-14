@@ -20,6 +20,13 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
+    version: '26.12.14',
+    date: '2026-12-14',
+    title: 'Automatic fallback to the other email service',
+    summary:
+      "When the chosen email service fails or is over its limit (such as Resend's free plan), the site now sends through the other one, except for a bad address; Settings > Email delivery has the switch and lists each fallback.",
+  },
+  {
     version: '26.12.13',
     date: '2026-12-14',
     pr: 163,

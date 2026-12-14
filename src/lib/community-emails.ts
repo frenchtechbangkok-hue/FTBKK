@@ -6,7 +6,7 @@ import { campaignSlug } from './email-links';
 import { and, desc, eq, gte, inArray, isNotNull } from 'drizzle-orm';
 import { getDb } from '../db';
 import { communityEmails, events, members, posts } from '../db/schema';
-import { emailProvider, providerLimits, type EmailMessage } from './email';
+import { emailProvider, fallbackReady, providerLimits, type EmailMessage } from './email';
 import { email as emailField, optionalUrl } from './forms';
 import { personalise } from './event-emails';
 import { loadContacts, type Contact } from './contacts';
@@ -447,10 +447,14 @@ export async function cardChoices(now = new Date()): Promise<CardChoice[]> {
 
 /**
  * The provider's daily cap (EMAIL_DAILY_LIMIT, Resend only; its free plan: 100) and how many emails this
- * page already sent today (UTC day, as Resend counts). 0 = no cap known.
+ * page already sent today (UTC day, as Resend counts). 0 = no cap known, or none that stops a send
+ * (the automatic fallback is on and Amazon SES has its key).
  */
 export async function dailyAllowance(now = new Date()) {
-  const limit = (await providerLimits(await emailProvider(undefined, 'community'))).daily;
+  const provider = await emailProvider(undefined, 'community');
+  // With the automatic fallback, a send bigger than what Resend has left goes through Amazon SES.
+  if (provider === 'resend' && (await fallbackReady('resend'))) return { limit: 0, sentToday: 0 };
+  const limit = (await providerLimits(provider)).daily;
   if (!limit) return { limit: 0, sentToday: 0 };
   const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const rows = await getDb()

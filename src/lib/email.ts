@@ -261,17 +261,20 @@ const isProvider = (v: unknown): v is EmailProvider => v === 'resend' || v === '
 
 /** The services chosen in Admin > Email delivery (settings emailProvider and emailProviders). */
 async function chosenProviders() {
-  const out: { main: unknown; byKind: Partial<Record<EmailKind, unknown>> } = {
-    main: null,
-    byKind: {},
-  };
+  const out: {
+    main: unknown;
+    byKind: Partial<Record<EmailKind, unknown>>;
+    /** Automatic fallback to the other service (on unless switched off). */
+    fallback: boolean;
+  } = { main: null, byKind: {}, fallback: true };
   try {
     const { results } = await env.DB.prepare(
-      "SELECT key, value FROM settings WHERE key IN ('emailProvider', 'emailProviders')",
+      "SELECT key, value FROM settings WHERE key IN ('emailProvider', 'emailProviders', 'emailFallback')",
     ).all<{ key: string; value: string }>();
     for (const r of results) {
       const v: unknown = JSON.parse(r.value);
       if (r.key === 'emailProvider') out.main = v;
+      else if (r.key === 'emailFallback') out.fallback = v !== false;
       else if (v && typeof v === 'object') out.byKind = v as typeof out.byKind;
     }
   } catch {
@@ -400,7 +403,7 @@ function resendAttachments(m: EmailMessage) {
   return files.length ? files : undefined;
 }
 
-async function resendSend(e: EmailEnv, m: EmailMessage, to: string[]) {
+async function resendSend(e: EmailEnv, m: EmailMessage, to: string[]): Promise<SendResult> {
   const { html, text } = renderEmail(m);
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -416,7 +419,11 @@ async function resendSend(e: EmailEnv, m: EmailMessage, to: string[]) {
       tags: [{ name: 'campaign', value: campaignTag(m.campaign) }],
       attachments: resendAttachments(m),
     }),
-  });
+  }).catch((err: unknown) => String(err));
+  if (typeof res === 'string') {
+    console.error('[email] Resend unreachable', res);
+    return { ok: false, error: res };
+  }
   if (!res.ok) {
     const error = `${res.status} ${await res.text()}`;
     console.error('[email] Resend error', error);
@@ -425,23 +432,159 @@ async function resendSend(e: EmailEnv, m: EmailMessage, to: string[]) {
   return { ok: true };
 }
 
+// ---------- automatic fallback to the other service ----------
+
+export const otherProvider = (p: EmailProvider): EmailProvider => (p === 'ses' ? 'resend' : 'ses');
+
 /**
- * Sends one email (to one or a few people) through emailProvider() for its kind, or through `provider` for an
- * admin's test. Addresses on the suppression list (bounced, marked as spam) are left out; when
- * nobody is left, nothing is sent and the result says so.
+ * Whether a refusal is about the email or its recipients (an invalid or malformed address), so
+ * the other service would refuse it too: no fallback then. Everything else falls back: network
+ * errors, rate limits and quotas (429), the service's own errors (5xx), a key that no longer
+ * works (401, 403), a paused or suspended account.
  */
-export async function sendEmail(
+export function isRecipientError(error: string | undefined): boolean {
+  if (!error) return false;
+  const status = Number(/^(\d{3})\b/.exec(error)?.[1] ?? 0);
+  if (status !== 400 && status !== 422) return false;
+  return /missing final '@domain'|(invalid|illegal|malformed)[^.]{0,60}(address|recipient|`to`|"to"|\bto\b)|(address|recipient)[^.]{0,30}(invalid|illegal|malformed)/i.test(
+    error,
+  );
+}
+
+/**
+ * How many more emails Resend takes today and this month under EMAIL_DAILY_LIMIT and
+ * EMAIL_MONTHLY_LIMIT (its free plan), counted from the emails Resend reported (Reports > Emails,
+ * UTC days as Resend counts). Infinity when no cap is set.
+ */
+export async function resendRoom(e: EmailEnv, now = new Date()): Promise<number> {
+  const { daily, monthly } = await providerLimits('resend', e);
+  if (!daily && !monthly) return Infinity;
+  const secs = (d: Date) => Math.floor(d.getTime() / 1000);
+  const day = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const month = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+  try {
+    const row = await env.DB.prepare(
+      `SELECT COALESCE(SUM(CASE WHEN sent_at >= ?1 THEN recipients ELSE 0 END), 0) AS today,
+         COALESCE(SUM(recipients), 0) AS month
+       FROM email_messages WHERE provider = 'resend' AND failed_at IS NULL AND sent_at >= ?2`,
+    )
+      .bind(secs(new Date(day)), secs(new Date(month)))
+      .first<{ today: number; month: number }>();
+    const left = [
+      daily ? daily - Number(row?.today ?? 0) : Infinity,
+      monthly ? monthly - Number(row?.month ?? 0) : Infinity,
+    ];
+    return Math.max(0, Math.min(...left));
+  } catch {
+    // No database (tests) or table not migrated yet: nothing counted.
+    return Infinity;
+  }
+}
+
+const capReason = async (e: EmailEnv) => {
+  const { daily, monthly } = await providerLimits('resend', e);
+  return `Resend's limit reached (${[daily && `${daily} a day`, monthly && `${monthly} a month`].filter(Boolean).join(', ')})`;
+};
+
+/** The fallback a send may use: the other service, when switched on and it has its key. */
+async function fallbackFor(e: EmailEnv, p: EmailProvider): Promise<EmailProvider | null> {
+  if (!(await chosenProviders()).fallback) return null;
+  const other = otherProvider(p);
+  return (await providerReady(other, e)) ? other : null;
+}
+
+/** Whether emails sent through `p` would fall back to the other service if needed. */
+export const fallbackReady = async (p: EmailProvider, e?: EmailEnv) =>
+  !!(await fallbackFor(e ?? (await emailEnv()), p));
+
+export interface EmailFallback {
+  kind: EmailKind;
+  campaign?: string;
+  subject?: string;
+  from: EmailProvider;
+  to: EmailProvider;
+  reason: string;
+  emails: number;
+  ok: boolean;
+}
+
+/** Keeps a fallback for Admin > Email delivery (email_fallbacks, migration 0057). */
+export async function recordFallback(f: EmailFallback) {
+  console.warn(
+    `[email] fallback ${f.from} -> ${f.to} (${f.emails} email(s), ${f.ok ? 'sent' : 'failed too'}): ${f.reason}`,
+  );
+  try {
+    await env.DB.prepare(
+      `INSERT INTO email_fallbacks (kind, campaign, subject, from_provider, to_provider, reason, emails, ok)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`,
+    )
+      .bind(
+        f.kind,
+        f.campaign ?? null,
+        f.subject?.slice(0, 200) ?? null,
+        f.from,
+        f.to,
+        f.reason.slice(0, 300),
+        f.emails,
+        f.ok ? 1 : 0,
+      )
+      .run();
+  } catch (err) {
+    // Before migration 0057 (the live version on a migrated database is fine; a preview may not be).
+    console.error('[email] could not record the fallback', err);
+  }
+}
+
+export interface FallbackRow {
+  id: number;
+  kind: string;
+  campaign: string | null;
+  subject: string | null;
+  from: EmailProvider;
+  to: EmailProvider;
+  reason: string;
+  emails: number;
+  ok: boolean;
+  createdAt: Date;
+}
+
+/** The latest fallbacks, newest first, for Admin > Email delivery. */
+export async function recentFallbacks(limit = 30): Promise<FallbackRow[]> {
+  try {
+    const { results } = await env.DB.prepare(
+      `SELECT id, kind, campaign, subject, from_provider, to_provider, reason, emails, ok, created_at
+       FROM email_fallbacks ORDER BY created_at DESC, id DESC LIMIT ?1`,
+    )
+      .bind(limit)
+      .all<Record<string, unknown>>();
+    return results.map((r) => ({
+      id: Number(r.id),
+      kind: String(r.kind),
+      campaign: (r.campaign as string | null) ?? null,
+      subject: (r.subject as string | null) ?? null,
+      from: r.from_provider as EmailProvider,
+      to: r.to_provider as EmailProvider,
+      reason: String(r.reason),
+      emails: Number(r.emails),
+      ok: !!r.ok,
+      createdAt: new Date(Number(r.created_at) * 1000),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+// ---------- sending ----------
+
+type SendResult = { ok: boolean; error?: string };
+
+/** One email through one service. Resend without a key (local dev): logged instead. */
+async function sendVia(
+  provider: EmailProvider,
+  e: EmailEnv,
   m: EmailMessage,
-  opts: { provider?: EmailProvider } = {},
-): Promise<{ ok: boolean; error?: string; suppressed?: string[] }> {
-  const e = await emailEnv();
-  const provider = opts.provider ?? (await emailProvider(e, emailKindOf(m)));
-  const all = recipients(m);
-  if (!all.length) return { ok: true };
-  const blocked = await suppressedAmong(all);
-  const to = all.filter((e) => !blocked.has(e.trim().toLowerCase()));
-  const suppressed = all.filter((e) => blocked.has(e.trim().toLowerCase()));
-  if (!to.length) return { ok: true, suppressed };
+  to: string[],
+): Promise<SendResult> {
   if (provider === 'ses') {
     const cfg = sesConfig(e);
     if (!cfg) {
@@ -449,74 +592,116 @@ export async function sendEmail(
     }
     const res = await sesSend(cfg, toMime(e, m, to));
     if (!res.ok) console.error('[email] SES error', res.error);
-    return { ok: res.ok, error: res.error, suppressed };
+    return { ok: res.ok, error: res.error };
   }
   if (!e.RESEND_API_KEY) {
     logOnly(m, to);
-    return { ok: true, suppressed };
+    return { ok: true };
   }
-  return { ...(await resendSend(e, m, to)), suppressed };
+  return resendSend(e, m, to);
 }
 
 /**
- * Sends many emails (one per person) in order. Resend: its batch API, 100 per call, which keeps
- * a reminder for a full event under the Worker's subrequest limit; attachments are dropped
- * (calendar invitations are sent one by one instead).
- * Amazon SES: one call per email at SES_SEND_RATE per second (needs Workers Paid for big sends).
+ * Sends one email (to one or a few people) through emailProvider() for its kind, or through
+ * `provider` for an admin's test. Addresses on the suppression list (bounced, marked as spam) are
+ * left out; when nobody is left, nothing is sent and the result says so.
  *
- * `sent` counts the emails handled in order, including the `suppressed` ones skipped because the
- * address bounced or complained, so `messages.slice(sent)` are the people not reached when
- * `ok` is false.
+ * Automatic fallback (Admin > Email delivery, on by default; never for a test): when Resend is
+ * over its cap the email goes straight through Amazon SES, and when the chosen service refuses it
+ * for any reason but a bad address (isRecipientError), the other service is tried once. Each
+ * fallback is kept in email_fallbacks. `provider` is the service that sent it.
  */
-export async function sendEmailBatch(
-  messages: EmailMessage[],
-): Promise<{ ok: boolean; sent: number; suppressed: number; error?: string }> {
-  if (!messages.length) return { ok: true, sent: 0, suppressed: 0 };
-  const blocked = await suppressedEmails();
-  const isBlocked = (m: EmailMessage) => {
-    const to = recipients(m);
-    return to.length > 0 && to.every((e) => blocked.has(e.trim().toLowerCase()));
-  };
-  // Positions of the emails that really go out, to map the provider's count back to `sent`.
-  const keep = messages.map((m, i) => (isBlocked(m) ? -1 : i)).filter((i) => i >= 0);
-  const suppressedBefore = (n: number) => (n >= keep.length ? messages.length : keep[n]!);
-  const skipped = messages.length - keep.length;
-  const outgoing = keep.map((i) => messages[i]!);
-  const done = (ok: boolean, n: number, error?: string) => {
-    const sent = suppressedBefore(n);
-    const suppressed = messages.slice(0, sent).filter(isBlocked).length;
-    return { ok, sent, suppressed, ...(error ? { error } : {}) };
-  };
-  if (!outgoing.length) return { ok: true, sent: messages.length, suppressed: skipped };
-
+export async function sendEmail(
+  m: EmailMessage,
+  opts: { provider?: EmailProvider } = {},
+): Promise<{ ok: boolean; error?: string; suppressed?: string[]; provider?: EmailProvider }> {
   const e = await emailEnv();
-  // One batch is one kind of email (a newsletter, a community email, reminders).
-  if ((await emailProvider(e, emailKindOf(outgoing[0]!))) === 'ses') {
+  const kind = emailKindOf(m);
+  const chosen = opts.provider ?? (await emailProvider(e, kind));
+  const all = recipients(m);
+  if (!all.length) return { ok: true };
+  const blocked = await suppressedAmong(all);
+  const to = all.filter((e) => !blocked.has(e.trim().toLowerCase()));
+  const suppressed = all.filter((e) => blocked.has(e.trim().toLowerCase()));
+  if (!to.length) return { ok: true, suppressed };
+
+  const other = opts.provider ? null : await fallbackFor(e, chosen);
+  const note = (from: EmailProvider, reason: string, ok: boolean) =>
+    recordFallback({
+      kind,
+      campaign: m.campaign,
+      subject: m.subject,
+      from,
+      to: otherProvider(from),
+      reason,
+      emails: to.length,
+      ok,
+    });
+
+  // Resend over its free plan's cap: straight to the other service.
+  if (other === 'ses' && chosen === 'resend' && (await resendRoom(e)) < to.length) {
+    const res = await sendVia('ses', e, m, to);
+    await note('resend', await capReason(e), res.ok);
+    return { ...res, suppressed, provider: 'ses' };
+  }
+
+  const res = await sendVia(chosen, e, m, to);
+  if (res.ok || !other || isRecipientError(res.error)) {
+    return { ...res, suppressed, provider: chosen };
+  }
+  if (other === 'resend' && (await resendRoom(e)) < to.length) {
+    return { ...res, suppressed, provider: chosen };
+  }
+  const second = await sendVia(other, e, m, to);
+  await note(chosen, res.error ?? 'unknown error', second.ok);
+  return second.ok
+    ? { ok: true, suppressed, provider: other }
+    : {
+        ok: false,
+        error: `${PROVIDER_NAMES[chosen]}: ${res.error}; ${PROVIDER_NAMES[other]}: ${second.error}`,
+        suppressed,
+        provider: other,
+      };
+}
+
+type BatchResult = { ok: boolean; sent: number; error?: string; alsoSent?: number[] };
+
+/** Many emails through one service, in order (see sendEmailBatch). */
+async function batchVia(
+  provider: EmailProvider,
+  e: EmailEnv,
+  outgoing: EmailMessage[],
+): Promise<BatchResult> {
+  if (provider === 'ses') {
     const cfg = sesConfig(e);
     if (!cfg)
-      return done(false, 0, 'Amazon SES has no access key (Admin > Email delivery > Setup).');
+      return {
+        ok: false,
+        sent: 0,
+        error: 'Amazon SES has no access key (Admin > Email delivery > Setup).',
+      };
     const res = await sesSendMany(
       cfg,
       outgoing.map((m) => toMime(e, m, recipients(m))),
       sesRate(e),
     );
     if (!res.ok) console.error('[email] SES batch error', res.error);
-    return done(res.ok, res.sent, res.error);
+    return res;
   }
 
   if (!e.RESEND_API_KEY) {
     for (const m of outgoing) logOnly({ ...m, attachments: undefined }, recipients(m));
-    return done(true, outgoing.length);
+    return { ok: true, sent: outgoing.length };
   }
   let n = 0;
   // Resend's batch API takes no attachments: calendar invitations go one email per call.
   if (outgoing.some((m) => m.calendarInvite)) {
     for (const m of outgoing) {
       const res = await resendSend(e, m, recipients(m));
-      if (!res.ok) return done(false, n, res.error);
+      if (!res.ok) return { ok: false, sent: n, error: res.error };
       n += 1;
     }
-    return done(true, n);
+    return { ok: true, sent: n };
   }
   for (let i = 0; i < outgoing.length; i += 100) {
     const chunk = outgoing.slice(i, i + 100).map((m) => {
@@ -532,20 +717,119 @@ export async function sendEmailBatch(
         tags: [{ name: 'campaign', value: campaignTag(m.campaign) }],
       };
     });
-    const res = await fetch('https://api.resend.com/emails/batch', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${e.RESEND_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(chunk),
-    });
+    let res: Response;
+    try {
+      res = await fetch('https://api.resend.com/emails/batch', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${e.RESEND_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(chunk),
+      });
+    } catch (err) {
+      return { ok: false, sent: n, error: String(err) };
+    }
     if (!res.ok) {
       const error = `${res.status} ${await res.text()}`;
       console.error('[email] Resend batch error', error);
-      return done(false, n, error);
+      return { ok: false, sent: n, error };
     }
     n += chunk.length;
   }
-  return done(true, n);
+  return { ok: true, sent: n };
+}
+
+/**
+ * Sends many emails (one per person) in order. Resend: its batch API, 100 per call, which keeps
+ * a reminder for a full event under the Worker's subrequest limit; attachments are dropped
+ * (calendar invitations are sent one by one instead).
+ * Amazon SES: one call per email at SES_SEND_RATE per second (needs Workers Paid for big sends).
+ *
+ * Automatic fallback, as for sendEmail: a batch bigger than what Resend has left under its cap
+ * goes all through Amazon SES; when the chosen service stops on an error, the emails not sent yet
+ * go through the other service. `provider` is the last service used.
+ *
+ * `sent` counts the emails handled in order, including the `suppressed` ones skipped because the
+ * address bounced or complained, so `messages.slice(sent)` are the people not reached when
+ * `ok` is false.
+ */
+export async function sendEmailBatch(messages: EmailMessage[]): Promise<{
+  ok: boolean;
+  sent: number;
+  suppressed: number;
+  error?: string;
+  provider?: EmailProvider;
+}> {
+  if (!messages.length) return { ok: true, sent: 0, suppressed: 0 };
+  const blocked = await suppressedEmails();
+  const isBlocked = (m: EmailMessage) => {
+    const to = recipients(m);
+    return to.length > 0 && to.every((e) => blocked.has(e.trim().toLowerCase()));
+  };
+  // Positions of the emails that really go out, to map the provider's count back to `sent`.
+  const keep = messages.map((m, i) => (isBlocked(m) ? -1 : i)).filter((i) => i >= 0);
+  const suppressedBefore = (n: number) => (n >= keep.length ? messages.length : keep[n]!);
+  const skipped = messages.length - keep.length;
+  const outgoing = keep.map((i) => messages[i]!);
+  if (!outgoing.length) return { ok: true, sent: messages.length, suppressed: skipped };
+
+  const e = await emailEnv();
+  // One batch is one kind of email (a newsletter, a community email, reminders).
+  const kind = emailKindOf(outgoing[0]!);
+  const chosen = await emailProvider(e, kind);
+  const other = await fallbackFor(e, chosen);
+  let provider = chosen;
+  const done = (ok: boolean, n: number, error?: string) => {
+    const sent = suppressedBefore(n);
+    const suppressed = messages.slice(0, sent).filter(isBlocked).length;
+    return { ok, sent, suppressed, provider, ...(error ? { error } : {}) };
+  };
+  const note = (from: EmailProvider, reason: string, emails: number, ok: boolean) =>
+    recordFallback({
+      kind,
+      campaign: outgoing[0]!.campaign,
+      subject: outgoing[0]!.subject,
+      from,
+      to: otherProvider(from),
+      reason,
+      emails,
+      ok,
+    });
+
+  // Resend over its free plan's cap for this batch: all of it through the other service.
+  if (other === 'ses' && chosen === 'resend' && (await resendRoom(e)) < outgoing.length) {
+    provider = 'ses';
+    const res = await batchVia('ses', e, outgoing);
+    await note('resend', await capReason(e), outgoing.length, res.ok);
+    return done(res.ok, res.sent, res.error);
+  }
+
+  const res = await batchVia(chosen, e, outgoing);
+  if (res.ok) return done(true, res.sent);
+  // The emails not sent yet, by their position in `outgoing`.
+  const also = new Set(res.alsoSent ?? []);
+  const rest: number[] = [];
+  for (let i = res.sent; i < outgoing.length; i++) if (!also.has(i)) rest.push(i);
+  if (
+    !other ||
+    isRecipientError(res.error) ||
+    !rest.length ||
+    (other === 'resend' && (await resendRoom(e)) < rest.length)
+  ) {
+    return done(false, res.sent, res.error);
+  }
+  provider = other;
+  const second = await batchVia(
+    other,
+    e,
+    rest.map((i) => outgoing[i]!),
+  );
+  await note(chosen, res.error ?? 'unknown error', rest.length, second.ok);
+  if (second.ok) return done(true, outgoing.length);
+  return done(
+    false,
+    rest[second.sent] ?? outgoing.length,
+    `${PROVIDER_NAMES[chosen]}: ${res.error}; ${PROVIDER_NAMES[other]}: ${second.error}`,
+  );
 }

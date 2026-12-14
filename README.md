@@ -54,7 +54,7 @@ are no roles. The menu:
 | **History**                 | Actions log (who did what in the admin), Change history (each version of the site)                                                                                                 |
 
 Emails go through Resend or Amazon SES, chosen in Settings > Email delivery for each kind of email (automatic, bulk automatic such as event reminders and feedback requests, community, newsletters), where both services' keys,
-secrets and webhook addresses are also set up, with a do-not-email list for bounces and spam complaints.
+secrets and webhook addresses are also set up, with a do-not-email list for bounces and spam complaints. If the chosen service fails or is over its limit, the other one sends automatically.
 Reports open on the last 30 days, charted day by day (longer periods by week, month or year).
 
 Full detail: [docs/features.md](docs/features.md) (every feature, with the files behind it) and

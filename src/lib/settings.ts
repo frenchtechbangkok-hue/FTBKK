@@ -70,6 +70,8 @@ export interface Settings {
   emailProvider: '' | 'resend' | 'ses';
   /** Own service for bulk automatic emails, community emails and newsletters; missing or '' = as emailProvider. */
   emailProviders: Partial<Record<'bulk' | 'community' | 'newsletter', '' | 'resend' | 'ses'>>;
+  /** Admin > Email delivery: when the chosen service fails or is over its limit, use the other one. */
+  emailFallback: boolean;
   /** Contacts > Possible duplicates: pairs marked "not the same person" (see pairKey). */
   notDuplicates: string[];
   /** Reports > Cloudflare usage: the Workers plan the account is on, for its limits. */
@@ -122,6 +124,7 @@ export const defaultSettings: Settings = {
   partnerGroups: [],
   emailProvider: '',
   emailProviders: {},
+  emailFallback: true,
   cloudflarePlan: 'free',
   weeklySummaryOff: [],
   teamEventReminder: true,

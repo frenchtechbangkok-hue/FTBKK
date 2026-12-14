@@ -236,7 +236,7 @@ describe('sendEmailBatch through SES', () => {
       m('dead@example.com'),
       m('b@example.com'),
     ]);
-    expect(ok).toEqual({ ok: true, sent: 3, suppressed: 1 });
+    expect(ok).toMatchObject({ ok: true, sent: 3, suppressed: 1 });
     expect(sentTo.sort()).toEqual(['a@example.com', 'b@example.com']); // sent in parallel
 
     const failed = await sendEmailBatch([

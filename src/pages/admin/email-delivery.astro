@@ -12,12 +12,13 @@ import {
   emailProviders,
   PROVIDER_NAMES,
   providerReady,
+  recentFallbacks,
   sendEmail,
   type EmailProvider,
 } from '../../lib/email';
 import { listSuppressions, unsuppress } from '../../lib/email-suppressions';
 import { audit, siteUrl } from '../../lib/orgs';
-import { formatDate } from '../../lib/format';
+import { formatDate, formatTime } from '../../lib/format';
 import { getSettings, saveSettings } from '../../lib/settings';
 import {
   cleanSetupValue,
@@ -70,6 +71,7 @@ const Action = z.discriminatedUnion('intent', [
   }),
   z.object({ intent: z.literal('setup'), group: z.enum(['general', 'resend', 'ses']) }),
   z.object({ intent: z.literal('events-key') }),
+  z.object({ intent: z.literal('fallback'), fallback: z.literal('on').optional() }),
 ]);
 
 let notice = '';
@@ -166,6 +168,15 @@ if (Astro.request.method === 'POST') {
       current = await emailProvider();
       testProvider = current;
     }
+  } else if (parsed.data.intent === 'fallback') {
+    const on = parsed.data.fallback === 'on';
+    if ((await getSettings()).emailFallback !== on) {
+      await saveSettings({ emailFallback: on });
+      await audit(actor, 'email-fallback', 'settings', null, null, { on });
+    }
+    notice = on
+      ? 'Automatic fallback on: when a service fails or is over its limit, the other one sends.'
+      : 'Automatic fallback off: when a service fails, the email is not sent.';
   } else if (parsed.data.intent === 'events-key') {
     await saveEmailSetup({ SES_EVENTS_KEY: newEventsKey() }, actor);
     setupGroup = 'ses';
@@ -201,11 +212,14 @@ const KIND_HINTS: Record<(typeof EMAIL_KINDS)[number], string> = {
   newsletter: 'Everything sent from Newsletters, tests included.',
 };
 const REASONS = { bounce: 'Bounced', complaint: 'Marked as spam' } as const;
+const fallbacks = await recentFallbacks(30);
+const bothReady = ready.resend && ready.ses;
+const kindName = (k: string) => EMAIL_KIND_NAMES[k as (typeof EMAIL_KINDS)[number]] ?? k;
 ---
 
 <AdminLayout
   title="Email delivery"
-  intro="Which service sends the site's emails, a test through either one, the Resend and Amazon SES setup, and the addresses the site no longer emails."
+  intro="Which service sends the site's emails, the automatic fallback to the other one, a test through either one, the Resend and Amazon SES setup, and the addresses the site no longer emails."
 >
   {notice && (
     <Alert tone="success" class="mb-6">
@@ -268,6 +282,80 @@ const REASONS = { bounce: 'Bounced', complaint: 'Marked as spam' } as const;
         its key is set in Setup below. Until a choice is saved, the site uses{' '}
         {PROVIDER_NAMES[defaultEmailProvider()]} (EMAIL_PROVIDER in wrangler.jsonc).
       </p>
+    </section>
+
+    <section class="admin-panel grid gap-3" id="fallback" aria-labelledby="fallback-title">
+      <h2 id="fallback-title" class="text-lg">
+        Automatic fallback
+      </h2>
+      <p class="text-sm text-muted">
+        When the chosen service refuses an email (it is down, its key stopped working, a rate limit
+        or a quota such as Resend's free plan), the site sends it through the other service instead.
+        A batch (reminders, a community email, a newsletter) goes on through the other service from
+        the first email that failed. No fallback for a bad address (the other service would refuse
+        it too) or for a test send. The email reports count each email under the service that sent
+        it.
+      </p>
+      {!bothReady && (
+        <Alert tone="warning">
+          Only one service has its key, so there is nothing to fall back to. Add the other one in
+          Setup below.
+        </Alert>
+      )}
+      <form method="post" class="grid gap-3">
+        <input type="hidden" name="intent" value="fallback" />
+        <label class="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="fallback"
+            class="size-4 accent-brand"
+            checked={saved.emailFallback}
+          />
+          Use the other service when the chosen one fails or is over its limit
+        </label>
+        <div>
+          <Button type="submit" variant="secondary" size="sm">
+            Save
+          </Button>
+        </div>
+      </form>
+      <h3 class="mt-2 font-semibold text-navy">
+        Fallbacks ({fallbacks.length ? 'latest 30' : 'none yet'})
+      </h3>
+      {fallbacks.length > 0 && (
+        <div class="overflow-x-auto">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>Email</th>
+                <th>Sent through</th>
+                <th>Why</th>
+              </tr>
+            </thead>
+            <tbody>
+              {fallbacks.map((f) => (
+                <tr>
+                  <td class="whitespace-nowrap">
+                    {formatDate(f.createdAt)}, {formatTime(f.createdAt)}
+                  </td>
+                  <td>
+                    {f.subject ?? f.campaign ?? 'An email'}
+                    <span class="block text-xs text-muted">
+                      {kindName(f.kind)}, {f.emails} {f.emails === 1 ? 'email' : 'emails'}
+                    </span>
+                  </td>
+                  <td class="whitespace-nowrap">
+                    {PROVIDER_NAMES[f.to]} instead of {PROVIDER_NAMES[f.from]}
+                    {!f.ok && <span class="block text-xs text-danger">failed there too</span>}
+                  </td>
+                  <td class="break-all text-xs">{f.reason}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
 
     <section class="admin-panel">
