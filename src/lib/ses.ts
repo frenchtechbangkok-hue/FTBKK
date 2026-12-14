@@ -224,13 +224,14 @@ export async function sesSend(
 /**
  * Sends many emails at most `rate` per second (SES's "maximum send rate"), in order. Stops at the
  * first email that fails; `sent` is then how many emails before it went out, so callers can list
- * the people not reached. Emails sent alongside the failed one in the same second also went out.
+ * the people not reached. Emails sent alongside the failed one in the same second that went out
+ * are listed in `alsoSent`.
  */
 export async function sesSendMany(
   cfg: SesConfig,
   messages: MimeMessage[],
   rate: number,
-): Promise<{ ok: boolean; sent: number; error?: string }> {
+): Promise<{ ok: boolean; sent: number; error?: string; alsoSent?: number[] }> {
   const perSecond = Math.max(1, Math.floor(rate));
   let sent = 0;
   for (let i = 0; i < messages.length; i += perSecond) {
@@ -238,7 +239,14 @@ export async function sesSendMany(
     const group = messages.slice(i, i + perSecond);
     const results = await Promise.all(group.map((m) => sesSend(cfg, m)));
     const failed = results.findIndex((r) => !r.ok);
-    if (failed >= 0) return { ok: false, sent: sent + failed, error: results[failed]!.error };
+    if (failed >= 0) {
+      // The emails after the failed one in the same second that did go out (positions in
+      // `messages`), so a fallback to the other service doesn't send them twice.
+      const alsoSent = results
+        .map((r, j) => (j > failed && r.ok ? i + j : -1))
+        .filter((j) => j >= 0);
+      return { ok: false, sent: sent + failed, error: results[failed]!.error, alsoSent };
+    }
     sent += group.length;
     const wait = 1000 - (Date.now() - started);
     if (i + perSecond < messages.length && wait > 0) await sleep(wait);

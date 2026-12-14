@@ -714,6 +714,33 @@ export const emailVisits = sqliteTable(
 );
 
 /**
+ * Admin > Email delivery, "Automatic fallbacks": each time the chosen service failed (an error, a
+ * rate limit, a quota) or was over its daily cap, and the other service was used instead
+ * (lib/email.ts). No recipient address is kept.
+ */
+export const emailFallbacks = sqliteTable(
+  'email_fallbacks',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    /** The kind of email (transactional, bulk, community, newsletter). */
+    kind: text('kind').notNull(),
+    campaign: text('campaign'),
+    subject: text('subject'),
+    /** The service that failed or was over its limit, and the one used instead. */
+    fromProvider: text('from_provider', { enum: ['resend', 'ses'] }).notNull(),
+    toProvider: text('to_provider', { enum: ['resend', 'ses'] }).notNull(),
+    /** What the first service said (shortened), or the limit reached. */
+    reason: text('reason').notNull(),
+    /** Emails sent through the other service (or tried, when it failed too). */
+    emails: integer('emails').notNull().default(1),
+    /** The other service sent them all. */
+    ok: integer('ok', { mode: 'boolean' }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('email_fallbacks_created').on(t.createdAt)],
+);
+
+/**
  * HTML of Markdown texts shown on public pages, keyed by a hash of the text and options
  * (lib/markdown-cache.ts): a fresh Worker reads it instead of loading the Markdown parser.
  */

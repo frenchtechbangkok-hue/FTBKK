@@ -516,6 +516,12 @@ export function describeAction(row: LogRow, names: LogNames = emptyNames()): Des
             `Set the email services: automatic emails through ${name(a.provider)}${bulk}, community emails through ${name(a.community)}, newsletters through ${name(a.newsletter)}`,
           );
         }
+        if (action === 'email-fallback')
+          return P(
+            a.on === false
+              ? 'Switched off the automatic email fallback'
+              : 'Switched on the automatic email fallback',
+          );
         if (action === 'email-setup') {
           const keys = Array.isArray(a.keys) ? a.keys.map(String) : [];
           return P(`Changed the email setup${keys.length ? ` (${keys.join(', ')})` : ''}`);

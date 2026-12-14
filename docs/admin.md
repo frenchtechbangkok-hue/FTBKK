@@ -1040,8 +1040,19 @@ or Amazon SES) and whether each one has its key, and is where both are set up.
   practical cap). It costs about US$0.10 per 1,000 emails, billed each month by AWS. Resend's
   daily cap (100) stops counting while SES sends.
 
+- **Automatic fallback** (on by default): when the chosen service refuses an email (it is down,
+  its key stopped working, a rate limit or a quota such as Resend's free plan), the site sends it
+  through the other service instead. A batch (reminders, a community email, a newsletter) goes on
+  through the other service from the first email that failed, so nobody gets it twice. While
+  Resend's daily cap is set, a send bigger than what Resend has left today goes all through Amazon
+  SES. There is no fallback for a bad address (the other service would refuse it too), for a test
+  send, or when the other service has no key (the page then says so). Untick the box and press
+  **Save** to turn it off. The table under it lists the latest 30 fallbacks: when, which email
+  and how many, the service used instead and what the chosen one said. A fallback now and then is
+  normal; many in a row mean the chosen service needs a look (its key, its quota or AWS). The
+  email reports count each email under the service that really sent it.
 - **Send a test** emails any address through the service you pick, so either one can be checked,
-  even the one not in use.
+  even the one not in use. A test never falls back.
 - **Addresses no longer emailed**: addresses Amazon SES reported as non-existent (bounced) or
   whose owner marked an email as spam. Every email the site sends skips them, including Email the
   community and Email registrants, which then say how many people were skipped. **Remove** one

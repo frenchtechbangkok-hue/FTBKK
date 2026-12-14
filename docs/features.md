@@ -377,7 +377,22 @@ screen by screen for the team.
   `wrangler.jsonc` is the default until a choice is saved, and the fallback if the chosen key is
   removed; each switch is in the Actions log). `EMAIL_DAILY_LIMIT` and `EMAIL_MONTHLY_LIMIT` only
   apply while Resend sends. SES messages are raw MIME signed with `aws4fetch` in `src/lib/ses.ts`,
-  sent at `SES_SEND_RATE` per second. Test send through either provider. SES
+  sent at `SES_SEND_RATE` per second. **Automatic fallback** (settings key `emailFallback`, on
+  by default, the switch is in the Actions log): when the chosen service refuses an email for any
+  reason except a bad address (`isRecipientError()`: a 400/422 about an invalid recipient), such
+  as a network error, a 429 rate limit or quota (Resend's `daily_quota_exceeded`), a 5xx, a key
+  that no longer works (401/403) or a paused SES account, `sendEmail()` tries the other service
+  once and `sendEmailBatch()` sends the emails not sent yet through it (SES's `alsoSent` keeps the
+  ones that went out in the same second from going twice). While `EMAIL_DAILY_LIMIT` or
+  `EMAIL_MONTHLY_LIMIT` is set, an email or batch bigger than what Resend has left
+  (`resendRoom()`, counted from Resend's events in `email_messages`) goes straight through Amazon
+  SES, and Resend is never used as the fallback past its cap; Email the community then shows no
+  daily cap. No fallback for a test send or when the other service has no key. Each fallback is a
+  row in `email_fallbacks` (migration 0057: kind, campaign, subject, from and to service, the
+  first service's error shortened, how many emails, whether the other service sent them), listed
+  on the page (latest 30). Both functions return `provider`, the service that sent. The email
+  reports stay right without more work: each provider reports its own emails
+  (`email_messages.provider`). Test send through either provider. SES
   bounces and complaints arrive from SNS at `/api/ses-events?key=…` (handled in `src/worker.ts`
   before Astro), fill `email_suppressions` (migration 0040), and every send skips those
   addresses; the page lists them with a Remove button. **Setup** on the same page sets every
