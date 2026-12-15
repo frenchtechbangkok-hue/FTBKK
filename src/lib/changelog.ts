@@ -22,6 +22,7 @@ export const RELEASES: Release[] = [
   {
     version: '26.12.23',
     date: '2026-12-15',
+    pr: 173,
     title: 'Tech agenda: every loaded event checked again on its organiser page',
     summary:
       "The events loaded in December were read again on the organiser's own page: listing-site links replaced by the official one, missing prices and pictures (or logos) added, dates and venues corrected, and three doubtful events moved back to To review.",
