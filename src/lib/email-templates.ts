@@ -118,7 +118,6 @@ const sampleDetails: [string, string][] = [
 const sampleDataUrl = `${SITE}/my-data?token=sample`;
 const sampleEventUrl = `${SITE}/events/sample`;
 const sampleOrgUrl = `${SITE}/ecosystem/siam-robotics`;
-const adminEcosystemUrl = `${SITE}/admin/ecosystem`;
 const ADMIN_AUDIENCE = 'The admin notification addresses in Settings (else the contact email)';
 
 /** The {reason} of a rejection when the moderator typed none. */
@@ -190,10 +189,6 @@ export type TemplateKey =
   | 'member.renewal'
   | 'member.lapsed'
   | 'admin.contact-form'
-  | 'admin.listing-to-review'
-  | 'admin.claim-to-review'
-  | 'admin.change-to-review'
-  | 'admin.membership-application'
   | 'admin.directory-digest'
   | 'admin.event-tomorrow'
   | 'admin.social-post';
@@ -768,95 +763,14 @@ export const EMAIL_TEMPLATES: Record<TemplateKey, EmailTemplateDef> = {
       footer: 'Sent from the contact form on french-tech-bangkok.com. Reply to answer directly.',
     },
   },
-  'admin.listing-to-review': {
-    label: 'New listing to review',
-    group: 'Admin notifications',
-    audience: ADMIN_AUDIENCE,
-    trigger: 'When someone confirms the email of a new listing request',
-    subject: 'New directory listing to review: {org}',
-    body: '{org} asked to be listed in the ecosystem directory and verified {email}.\n\nTarget: answer within 5 days.',
-    buttonLabel: 'Review in the admin',
-    placeholders: [D.org, D.email],
-    added: 'The category, website and pitch, and the link to the admin (the button).',
-    preview: {
-      buttonUrl: adminEcosystemUrl,
-      details: [
-        ['Category', 'startup'],
-        ['Website', 'https://siamrobotics.example'],
-        ['Pitch', 'Robots for Thai warehouses'],
-      ],
-    },
-  },
-  'admin.claim-to-review': {
-    label: 'Claim to review',
-    group: 'Admin notifications',
-    audience: ADMIN_AUDIENCE,
-    trigger: 'When someone confirms the email of a claim',
-    subject: 'Listing claim to review: {org}',
-    body: '{name} ({role}) verified {email} and asks to manage {org}.\n\n{domain-check}',
-    buttonLabel: 'Review in the admin',
-    placeholders: [
-      { key: 'name', description: 'Their name (their email if none)', sample: 'Camille Martin' },
-      { key: 'role', description: 'Their role, or "no role given"', sample: 'CEO' },
-      D.email,
-      D.org,
-      {
-        key: 'domain-check',
-        description: 'Whether the email domain matches the website (a sentence)',
-        sample: 'The email domain matches the website.',
-      },
-    ],
-    added: 'The link to the admin (the button).',
-    required: ['domain-check'],
-    preview: { buttonUrl: adminEcosystemUrl },
-  },
-  'admin.change-to-review': {
-    label: 'Listing change to review',
-    group: 'Admin notifications',
-    audience: ADMIN_AUDIENCE,
-    trigger: 'When a manager changes the name, category or description of a listing',
-    subject: 'Listing change to review: {org}',
-    body: '{email} asked to change {fields} on {org}.',
-    buttonLabel: 'Review in the admin',
-    placeholders: [
-      D.email,
-      { key: 'fields', description: 'The fields they changed', sample: 'name, pitch' },
-      D.org,
-    ],
-    added: 'The link to the admin (the button).',
-    preview: { buttonUrl: adminEcosystemUrl },
-  },
-  'admin.membership-application': {
-    label: 'Membership application',
-    group: 'Admin notifications',
-    audience: ADMIN_AUDIENCE,
-    trigger: 'When a listing manager applies for membership',
-    subject: 'Membership application: {org}',
-    body: '{org} applied for the free French Tech Bangkok membership.\n\n{motivation}',
-    buttonLabel: 'Review in the admin',
-    placeholders: [
-      D.org,
-      {
-        key: 'motivation',
-        description: 'Their motivation, as they wrote it',
-        sample: 'We hire French engineers in Bangkok and want to help the community grow.',
-      },
-    ],
-    required: ['motivation'],
-    added: 'The contact person, and the link to the admin (the button).',
-    preview: {
-      buttonUrl: adminEcosystemUrl,
-      details: [['Contact', 'Camille Martin (CEO) <camille@example.com>']],
-    },
-  },
   'admin.directory-digest': {
     label: 'Weekly summary',
     group: 'Admin notifications',
     audience: ADMIN_AUDIENCE,
     trigger:
       'Every Monday at 9:00, also on a quiet week. Pick its parts in Settings > Weekly summary',
-    subject: 'Weekly summary: {members}, {registrations}, {todo}',
-    body: 'Here is the week on the website ({week}): what happened, what is coming up and what is waiting for the team.\n\n{summary}',
+    subject: 'Weekly summary: {todo}, {members}, {registrations}',
+    body: 'Here is the week on the website ({week}): first what is waiting for you, then what happened and what is coming up.\n\n{summary}',
     buttonLabel: 'Open the admin',
     placeholders: [
       { key: 'week', description: 'The 7 days it covers', sample: 'Mon 17 Nov to Sun 23 Nov' },
@@ -874,18 +788,30 @@ export const EMAIL_TEMPLATES: Record<TemplateKey, EmailTemplateDef> = {
       {
         key: 'todo',
         description:
-          'Members to review, messages to answer, drafts and directory items together, e.g. "9 things to do"',
+          'Listings to validate, members to review, messages to answer, failed social posts and drafts together, e.g. "9 things to do"',
         sample: '9 things to do',
       },
       {
         key: 'summary',
         description:
-          'The key figures, then the parts switched on in Settings > Weekly summary under This week, Coming up and To do, with headings, bold labels and lists',
+          'To do first (each part with a link to where to act), then This week with its key figures, then Coming up: the parts switched on in Settings > Weekly summary, with headings, bold labels and lists',
         sample: [
+          '# To do | 9 things',
+          '##! Ecosystem listings to validate: 1 new listing, 1 claim',
+          '- Lotus Labs\t: new listing from Ploy Suwan (ploy@lotuslabs.example), waiting 6 days, over the 5-day target.',
+          '- Siam Robotics\t: claimed by Camille Martin (camille@siamrobotics.example), CEO. The email domain matches the website; waiting 2 days.',
+          '> Review them in Ecosystem > To review | https://french-tech-bangkok.com/admin/ecosystem',
+          '##! Members to review: 5',
+          '> Open Members > To review | https://french-tech-bangkok.com/admin/members',
+          '##! Blog posts in draft: 2',
+          '- Thailand data centres, a reality check\t(last edited 21 November 2026).',
+          '- Welcome to our new website\t(last edited 12 November 2026).',
+          '> Open Blog posts | https://french-tech-bangkok.com/admin/posts',
+          '~ All clear: messages to answer, failed social media posts, listing renewals due this month.',
+          '# This week | Mon 17 Nov to Sun 23 Nov',
           '= 2 | new members',
           '= 14 | new registrations',
-          '= 9 | things to do',
-          '# This week | Mon 17 Nov to Sun 23 Nov',
+          '= 3 | messages received',
           '## New members: 2',
           '- Camille Martin\t(camille@example.com), CEO, Siam Robotics. Founder or co-founder, heard of us via LinkedIn, joined 18 November 2026.',
           '- Lucas Bernard\t(lucas@example.com). Student, joined 20 November 2026.',
@@ -900,15 +826,6 @@ export const EMAIL_TEMPLATES: Record<TemplateKey, EmailTemplateDef> = {
           '## Events in the next 7 days: 1',
           '- French Tech Connect #54\t, Thursday 27 November 2026, 18:30: 64 registered.',
           '~ Nothing planned: scheduled newsletters and social media posts, membership renewals.',
-          '# To do',
-          '##! Members to review: 5',
-          '##! Messages to answer: 1',
-          '##! Blog posts in draft: 2',
-          '- Thailand data centres, a reality check\t(last edited 21 November 2026).',
-          '- Welcome to our new website\t(last edited 12 November 2026).',
-          '##! Listing renewals due this month: 1',
-          '- Lotus Labs\t, 30 November 2026 (unclaimed, invite someone to claim it).',
-          '~ All clear: failed social media posts, directory to review.',
         ].join('\n'),
         list: true,
         outline: true,
