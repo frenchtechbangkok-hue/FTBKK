@@ -72,7 +72,9 @@ export async function agendaDue(now: Date, db: D1Database = env.DB) {
     const row = await db
       .prepare(
         `SELECT EXISTS (SELECT 1 FROM agenda_sources WHERE status = 'active' AND next_check_at <= ?1)
-             OR EXISTS (SELECT 1 FROM agenda_events WHERE status = 'pending') AS due`,
+             OR EXISTS (SELECT 1 FROM agenda_events WHERE status = 'pending')
+             OR EXISTS (SELECT 1 FROM agenda_events WHERE status = 'published'
+               AND image_url IS NOT NULL AND image_key IS NULL AND attempts < 3) AS due`,
       )
       .bind(t)
       .first<{ due: number }>();

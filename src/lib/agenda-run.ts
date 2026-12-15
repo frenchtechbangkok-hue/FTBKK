@@ -3,7 +3,7 @@
 // one source and three event pages, so a run stays short; the daily 09:00 run makes every source due.
 // Fetching and the AI are waiting time, not CPU. The pure parts are in lib/agenda.ts.
 import { env } from 'cloudflare:workers';
-import { and, asc, desc, eq, gte, inArray, isNotNull, lte, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, sql } from 'drizzle-orm';
 import { getDb } from '../db';
 import { agendaEvents, agendaSources, type AgendaEvent, type AgendaSource } from '../db/schema';
 import {
@@ -47,6 +47,7 @@ const UNCHECKED = 'The AI could not check that this is a tech event.';
 /** Sources and event pages read per cron run. */
 const SOURCES_PER_RUN = 2;
 const DETAILS_PER_RUN = 3;
+const PICTURES_PER_RUN = 4;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 type Ai = { run: (model: string, input: unknown) => Promise<unknown> } & Pick<
@@ -531,7 +532,42 @@ export async function runAgenda(now: Date) {
     .limit(DETAILS_PER_RUN);
   const read: string[] = [];
   for (const row of pending) read.push(await readEventPage(row, now));
-  return { checked, read, published: read.includes('published') };
+  const pictures = await copyPictures();
+  return { checked, read, pictures, published: read.includes('published') || pictures > 0 };
+}
+
+/**
+ * Published events that came with a picture link but no copy yet (loaded in bulk, like the first
+ * full scouting run): copy a few pictures per run to R2. Three tries, then the event keeps no picture.
+ */
+async function copyPictures() {
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: agendaEvents.id,
+      imageUrl: agendaEvents.imageUrl,
+      attempts: agendaEvents.attempts,
+    })
+    .from(agendaEvents)
+    .where(
+      and(
+        eq(agendaEvents.status, 'published'),
+        isNotNull(agendaEvents.imageUrl),
+        isNull(agendaEvents.imageKey),
+        lt(agendaEvents.attempts, 3),
+      ),
+    )
+    .limit(PICTURES_PER_RUN);
+  let copied = 0;
+  for (const row of rows) {
+    const key = await storeImage(row.imageUrl!, row.id);
+    await db
+      .update(agendaEvents)
+      .set(key ? { imageKey: key } : { attempts: row.attempts + 1 })
+      .where(eq(agendaEvents.id, row.id));
+    if (key) copied++;
+  }
+  return copied;
 }
 
 // ---------- what the admin screen needs ----------

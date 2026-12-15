@@ -635,6 +635,16 @@ screen by screen for the team.
   own pages publish automatically, listing sites wait for a review. Pages built only by
   JavaScript (some Luma lists, e27) show 0 events: use their calendar feed instead. Needs the
   Workers Paid plan for the CPU of large pages, like the AI recap.
+- **First full run** (migration `0061_tech_agenda_first_run.sql`, December 2026): done once by
+  Claude instead of Workers AI, so the page did not start empty. Every upcoming event of the
+  research, plus the ones found while checking (SGInnovate, Only Devs, FTCC…), was read on its
+  own page; 76 are published with "Claude scouting run, December 2026" as where they were found,
+  two with unclear dates wait in To review. Rows the team already saved are not touched. A
+  published event that has a picture link but no copy yet gets its picture copied to R2 by the
+  cron, four per run, three tries each (`copyPictures` in `lib/agenda-run.ts`).
+- **Prices** are kept as the organiser shows them, in their own currency (never converted). Several
+  ticket types show as a range from the cheapest to the dearest (`฿450 – ฿900`, `US$0 – US$929.58`
+  when one ticket is free), from schema.org offers or the AI.
 
 ## Admin
 
