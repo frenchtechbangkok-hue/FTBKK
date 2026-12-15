@@ -642,6 +642,13 @@ screen by screen for the team.
   two with unclear dates wait in To review. Rows the team already saved are not touched. A
   published event that has a picture link but no copy yet gets its picture copied to R2 by the
   cron, four per run, three tries each (`copyPictures` in `lib/agenda-run.ts`).
+- **Review with the 26.12.22 checks** (migration `0064_tech_agenda_review.sql`, 15 December 2026):
+  Claude read the loaded events again on the organiser's own page. 66 rows updated (7 listing links
+  replaced by the official page, kept in `listing_url`; 15 prices; 35 pictures or logos, with
+  `image_kind`; dates, times and venues), with `checks` and a note "Checked by Claude…"; three
+  doubtful events (not really tech, dates only from a listing, no year) back in To review. The
+  dozen whose page could not be read are left to the cron's re-read. `copyPictures` keeps a
+  `logo` kind.
 - **Prices** are kept as the organiser shows them, in their own currency (never converted). Several
   ticket types show as a range from the cheapest to the dearest (`฿450 – ฿900`; a 0 next to paid prices is a
   "Get notified" option, not a ticket, so `lowPrice 0, highPrice 929.58` reads `Up to US$929.58`), from schema.org offers or the AI.
