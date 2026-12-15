@@ -1,0 +1,244 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import FormField from '../../../components/FormField.astro';
+import Alert from '../../../components/Alert.astro';
+import Button from '../../../components/Button.astro';
+import { getDb } from '../../../db';
+import { agendaEvents } from '../../../db/schema';
+import { eq } from 'drizzle-orm';
+import {
+  EventForm,
+  eventById,
+  localInput,
+  programText,
+  saveEvent,
+} from '../../../lib/agenda-admin';
+import { REGIONS, TOPICS, regionLabel } from '../../../lib/agenda';
+import { fieldErrors, formToObject } from '../../../lib/forms';
+import { mediaUrl } from '../../../lib/format';
+import { IMAGE_TYPES, storeUpload } from '../../../lib/uploads';
+import { audit } from '../../../lib/orgs';
+
+const actor = Astro.locals.adminEmail ?? 'admin';
+const e = await eventById(Number(Astro.params.id));
+if (!e) return Astro.redirect('/admin/tech-agenda');
+let errors: Record<string, string> = {};
+let values: Record<string, unknown> = {
+  ...e,
+  starts: localInput(e.startsAt, e.tz),
+  ends: localInput(e.endsAt, e.tz),
+  isFree: e.isFree === null ? '' : e.isFree ? 'yes' : 'no',
+  program: programText(e.program),
+  lineup: e.lineup.join('\n'),
+  status: e.status === 'published' || e.status === 'hidden' ? e.status : 'review',
+};
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (form.get('delete') === '1') {
+    if (e.imageKey) await env.MEDIA.delete(e.imageKey);
+    await getDb().delete(agendaEvents).where(eq(agendaEvents.id, e.id));
+    await audit(actor, 'delete', 'agenda_event', e.id, { title: e.title });
+    return Astro.redirect('/admin/tech-agenda?tab=published&saved=deleted');
+  }
+  values = formToObject(form, ['topics']);
+  const parsed = EventForm.safeParse(values);
+  const image = await storeUpload(form.get('image'), {
+    prefix: 'agenda',
+    maxBytes: 5 * 1024 * 1024,
+    types: IMAGE_TYPES,
+  });
+  if (image.error) errors.image = image.error;
+  if (!parsed.success) errors = { ...errors, ...fieldErrors(parsed.error) };
+  if (parsed.success && !image.error) {
+    if (image.key)
+      await getDb()
+        .update(agendaEvents)
+        .set({ imageKey: image.key })
+        .where(eq(agendaEvents.id, e.id));
+    await saveEvent({ ...e, imageKey: image.key ?? e.imageKey }, parsed.data, actor);
+    const back = parsed.data.status === 'published' ? 'published' : 'review';
+    return Astro.redirect(`/admin/tech-agenda?tab=${back}&saved=1`);
+  }
+}
+const cover = mediaUrl(e.imageKey);
+const v = (k: string) => (values[k] as string | null | undefined) ?? '';
+const topics = (values.topics as string[] | undefined) ?? [];
+---
+
+<AdminLayout
+  title={e.title}
+  intro={`Found by ${e.foundVia || 'the team'}. Times are those of the event's own place (${e.tz.replace('_', ' ')}).`}
+  trail={[{ href: '/admin/tech-agenda', label: 'Tech agenda' }]}
+>
+  {e.status === 'published' && (
+    <Button slot="actions" href={`/tech-agenda/${e.slug}`} variant="secondary">
+      View on the site
+    </Button>
+  )}
+  <form method="post" enctype="multipart/form-data" class="admin-panel space-y-5">
+    {Object.keys(errors).length > 0 && (
+      <Alert tone="danger">Please fix the highlighted fields.</Alert>
+    )}
+    {e.notes.map((n) => (
+      <Alert tone="warning">{n}</Alert>
+    ))}
+    <FormField
+      name="title"
+      label="Title"
+      required
+      value={v('title')}
+      error={errors.title}
+      maxlength={200}
+    />
+    <FormField
+      name="url"
+      label="Event website"
+      type="url"
+      required
+      value={v('url')}
+      error={errors.url}
+      hint="Where people register: the organiser's page."
+    />
+    <div class="grid gap-4 md:grid-cols-2">
+      <FormField
+        name="starts"
+        label="Starts"
+        type="datetime-local"
+        required
+        value={v('starts')}
+        error={errors.starts}
+      />
+      <FormField
+        name="ends"
+        label="Ends (optional)"
+        type="datetime-local"
+        value={v('ends')}
+        error={errors.ends}
+      />
+    </div>
+    <div class="grid gap-4 md:grid-cols-3">
+      <FormField
+        name="region"
+        label="Region"
+        value={v('region')}
+        options={REGIONS.map((r) => ({ value: r.key, label: r.label }))}
+        required
+      />
+      <FormField name="city" label="City" value={v('city')} maxlength={80} />
+      <FormField name="organiser" label="Organiser" value={v('organiser')} maxlength={120} />
+    </div>
+    <div class="grid gap-4 md:grid-cols-2">
+      <FormField name="venue" label="Venue" value={v('venue')} maxlength={200} />
+      <FormField name="address" label="Address" value={v('address')} maxlength={300} />
+    </div>
+    <div class="grid gap-4 md:grid-cols-3">
+      <FormField
+        name="price"
+        label="Price"
+        value={v('price')}
+        maxlength={60}
+        hint={'As people read it: "Free", "฿450", "From S$290".'}
+      />
+      <FormField
+        name="isFree"
+        label="Free or paid"
+        value={v('isFree')}
+        placeholder="Not known"
+        options={[
+          { value: 'yes', label: 'Free' },
+          { value: 'no', label: 'Paid' },
+        ]}
+      />
+      <FormField name="language" label="Language" value={v('language')} maxlength={60} />
+    </div>
+    <fieldset>
+      <legend class="text-sm font-semibold">Topics (up to 3)</legend>
+      <div class="mt-2 flex flex-wrap gap-3 text-sm">
+        {TOPICS.map((t) => (
+          <label class="flex items-center gap-2">
+            <input type="checkbox" name="topics" value={t} checked={topics.includes(t)} /> {t}
+          </label>
+        ))}
+      </div>
+      {errors.topics && <p class="mt-1 text-sm text-danger">{errors.topics}</p>}
+    </fieldset>
+    <FormField
+      name="summary"
+      label="Summary"
+      rows={2}
+      value={v('summary')}
+      maxlength={400}
+      hint="One or two sentences, shown on the card."
+    />
+    <FormField
+      name="description"
+      label="Description"
+      rows={8}
+      value={v('description')}
+      maxlength={5000}
+    />
+    <FormField
+      name="program"
+      label="Program"
+      rows={6}
+      value={v('program')}
+      hint="One line each: 09:00 Opening keynote"
+    />
+    <FormField
+      name="lineup"
+      label="Lineup"
+      rows={5}
+      value={v('lineup')}
+      hint="One per line: Name (Company)"
+    />
+    <div>
+      <p class="text-sm font-semibold">Picture</p>
+      {cover && <img src={cover} alt="" class="mt-2 aspect-[16/9] w-64 rounded-lg object-cover" />}
+      <FormField
+        name="image"
+        label={cover ? 'Replace the picture' : 'Add a picture'}
+        type="file"
+        accept={IMAGE_TYPES.join(',')}
+        error={errors.image}
+      />
+    </div>
+    <FormField
+      name="big"
+      label="Big conference (shown in Big conferences coming up)"
+      type="checkbox"
+      checked={!!values.big}
+    />
+    <FormField
+      name="status"
+      label="On the site"
+      value={v('status')}
+      options={[
+        { value: 'published', label: 'Published' },
+        { value: 'review', label: 'Waiting in To review' },
+        { value: 'hidden', label: 'Hidden' },
+      ]}
+      required
+    />
+    <p class="text-sm text-muted">
+      Region now: {regionLabel(e.region)}. Saving keeps your values: the next checks of the source
+      no longer change this event.
+    </p>
+    <div class="flex flex-wrap gap-3">
+      <Button type="submit">Save</Button>
+      <Button href="/admin/tech-agenda" variant="secondary">
+        Cancel
+      </Button>
+    </div>
+  </form>
+  <form
+    method="post"
+    class="mt-4"
+    data-confirm={`Delete ${e.title} for good? It may come back from its source: "Not relevant" in To review keeps it away.`}
+  >
+    <input type="hidden" name="delete" value="1" />
+    <Button type="submit" variant="danger">
+      Delete
+    </Button>
+  </form>
+</AdminLayout>

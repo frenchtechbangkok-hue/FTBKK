@@ -606,6 +606,36 @@ screen by screen for the team.
   only). `postBlocks` in `lib/markdown.ts`; `plainText` drops the tags from excerpts. The editor's
   own preview still shows them as text: **Preview the page ↗** shows the real result.
 
+- **Tech agenda** (`/tech-agenda`, Resources menu; 26.12.19, migration 0060): tech events run by
+  other organisers in Bangkok, the rest of Thailand, Singapore, the rest of ASEAN, France and
+  online, named apart from our own Events (a strip under the header links to them). Filters
+  Where / Topic / Price are plain links (each view cached on its own); "Big conferences coming
+  up" (unfiltered view), then cards by month in the EventCard frame: picture, date block, Free or
+  price tag, city, topics, venue, organiser, summary, lineup. Each event has a page
+  (`/tech-agenda/<slug>`) with its description, program, lineup, price, language, map link, "Go
+  to the event website" (the organiser's page: we take no registrations) and an `.ics` file. Times
+  show in the event's own zone ("18:30 Paris time"). **Suggest an event** (`/tech-agenda/suggest`,
+  Turnstile, 10 an hour per connection): a link, an optional email and note; it is read like any
+  other and always waits in To review. Tables `agenda_sources` and `agenda_events`.
+- **How events are found** (`lib/agenda.ts` pure parts, `lib/agenda-run.ts`): each cron run with
+  something due reads up to two sources (next check 09:00 Bangkok daily, or Mondays) and three new
+  event pages. A source page's schema.org `Event` JSON-LD (Eventbrite, Luma, Meetup…) or calendar
+  feed (`.ics`) is read directly, and Workers AI keeps the tech ones (the team's "What counts as a
+  tech event" text) and gives topics; a page without either is turned into Markdown (Workers AI
+  `toMarkdown`) and the AI lists its events. Then each new event's own page is read (JSON-LD,
+  `og:image`, the AI for summary, description, program, lineup, language, "big conference"). The
+  picture is copied to R2 (`agenda/`). Same model and fallback as the AI recap (DeepSeek V4.1
+  Flash, then GPT-OSS 120B). The same link twice is one event (`urlKey` drops tracking, `www.`,
+  `lu.ma`); two links for one event (same day, similar title) are flagged for Merge. A known event
+  whose date, venue or price changed on the source is updated (a note says so), unless the team
+  saved it. Past events and regions not ticked are skipped; a page that can't be read is tried
+  twice, then waits in To review with a note. An event going live by itself clears the edge cache.
+  Seeded with 104 sources and 34 events from the December 2026 research
+  (`/mnt/project-files/ft-bkk-rebuild/tech-agenda-research/` in the project files): organisers'
+  own pages publish automatically, listing sites wait for a review. Pages built only by
+  JavaScript (some Luma lists, e27) show 0 events: use their calendar feed instead. Needs the
+  Workers Paid plan for the CPU of large pages, like the AI recap.
+
 ## Admin
 
 Private admin at `/admin` (behind Cloudflare Access). Its menu (`src/lib/admin-menu.ts`) is

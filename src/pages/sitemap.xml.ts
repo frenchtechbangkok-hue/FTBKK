@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { upcomingAgenda } from '../lib/agenda-queries';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '../db';
 import { newsletters } from '../db/schema';
@@ -30,6 +31,7 @@ export const GET: APIRoute = async () => {
       .where(and(eq(newsletters.status, 'sent'), eq(newsletters.webPage, true)))
       .catch(() => []),
   ]);
+  const agenda = await upcomingAgenda().catch(() => []);
   const urls: { loc: string; lastmod?: Date }[] = [
     { loc: '' },
     { loc: 'ecosystem' },
@@ -37,6 +39,7 @@ export const GET: APIRoute = async () => {
     { loc: 'events' },
     { loc: 'blog' },
     { loc: 'tech-pulse' },
+    { loc: 'tech-agenda' },
     // The guides are listed once they are online (Admin > Website > Guide pages).
     ...['founders-guide', 'expand-to-thailand', 'come-work-in-france']
       .filter((loc) => linkOnline(settings, `/${loc}`))
@@ -54,6 +57,7 @@ export const GET: APIRoute = async () => {
     ...orgs.map((o) => ({ loc: `ecosystem/${o.slug}`, lastmod: o.updatedAt })),
     ...(letters.length ? [{ loc: 'newsletters' }] : []),
     ...letters.map((l) => ({ loc: `newsletters/${l.slug}`, lastmod: l.updatedAt })),
+    ...agenda.map((e) => ({ loc: `tech-agenda/${e.slug}`, lastmod: e.updatedAt })),
   ];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

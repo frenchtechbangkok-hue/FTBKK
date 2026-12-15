@@ -65,6 +65,23 @@ export async function alertsDue(now: Date, db: D1Database = env.DB) {
   }
 }
 
+/** Whether a source is due or an event page waits to be read (one small query, like somethingDue). */
+export async function agendaDue(now: Date, db: D1Database = env.DB) {
+  const t = Math.floor(now.getTime() / 1000);
+  try {
+    const row = await db
+      .prepare(
+        `SELECT EXISTS (SELECT 1 FROM agenda_sources WHERE status = 'active' AND next_check_at <= ?1)
+             OR EXISTS (SELECT 1 FROM agenda_events WHERE status = 'pending') AS due`,
+      )
+      .bind(t)
+      .first<{ due: number }>();
+    return !!row?.due;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Scheduled jobs. The cron fires every 5 minutes (wrangler.jsonc): newsletters and social media
  * posts and scheduled emails to an event's registrants go out at their time, the rest once a day at 09:00 Bangkok. Each job is isolated so one
@@ -76,14 +93,19 @@ export async function runScheduled(_env: Env, now: Date): Promise<boolean> {
   // Most runs have nothing to do: one query decides, the jobs and their logs are skipped.
   const due = dailyRun || (await somethingDue(now));
   const push = await alertsDue(now);
-  if (!due && !push) return false;
+  // Tech agenda: a source to read or an event page waiting (lib/agenda-run.ts).
+  const agenda = await agendaDue(now);
+  if (!due && !push && !agenda) return false;
   const { cronJobs } = await import('./cron-jobs');
-  const jobs = cronJobs(now, dailyRun, { scheduled: due, push });
+  const jobs = cronJobs(now, dailyRun, { scheduled: due, push, agenda });
   let sentNewsletter = false;
   for (const [name, job] of jobs) {
     try {
       const result = await job();
       if (name === 'newsletters' && result && Object.keys(result).length) sentNewsletter = true;
+      // An event went live on the Tech agenda: its pages are built again.
+      if (name === 'tech-agenda' && (result as { published?: boolean })?.published)
+        sentNewsletter = true;
       console.log(`[cron] ${name}`, JSON.stringify(result));
     } catch (e) {
       console.error(`[cron] ${name} failed`, e);

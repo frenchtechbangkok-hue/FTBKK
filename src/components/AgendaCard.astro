@@ -1,0 +1,81 @@
+---
+// A card of the Tech agenda (/tech-agenda): an event run by another organiser. Same frame as our
+// own EventCard, with the price, the city, the organiser and a link to the organiser's website.
+import Card from './Card.astro';
+import Badge from './Badge.astro';
+import Icon from './Icon.astro';
+import DateBlock from './DateBlock.astro';
+import { mediaUrl } from '../lib/format';
+import { agendaDate } from '../lib/agenda';
+import type { AgendaEvent } from '../db/schema';
+
+interface Props {
+  e: AgendaEvent;
+}
+const { e } = Astro.props;
+const cover = mediaUrl(e.imageKey);
+---
+
+<Card href={`/tech-agenda/${e.slug}`}>
+  <div class="relative aspect-[16/9] bg-surface">
+    {cover ? (
+      <img src={cover} alt="" loading="lazy" class="size-full object-cover" />
+    ) : (
+      <div class="flex size-full items-center justify-center bg-navy p-6 text-center font-display text-xl font-bold text-paper">
+        {e.organiser ?? e.title}
+      </div>
+    )}
+    {e.startsAt && (
+      <DateBlock date={e.startsAt} class="absolute top-4 left-4 border-0 shadow-card" />
+    )}
+    {e.price && (
+      <span
+        class={`absolute top-4 right-4 rounded-full px-3 py-1 text-xs font-bold shadow-card ${e.isFree ? 'bg-success text-paper' : 'bg-paper text-navy'}`}
+      >
+        {e.price}
+      </span>
+    )}
+  </div>
+  <div class="flex flex-1 flex-col gap-2 p-5">
+    <div class="flex flex-wrap items-center gap-2">
+      {e.city && (
+        <Badge tone="neutral">
+          <span class="inline-flex items-center gap-1">
+            <Icon name={e.region === 'online' ? 'globe' : 'pin'} class="size-3" />
+            {e.city}
+          </span>
+        </Badge>
+      )}
+      {e.topics.map((t) => (
+        <Badge tone="accent">{t}</Badge>
+      ))}
+    </div>
+    <h3 class="text-lg group-hover:text-brand">{e.title}</h3>
+    <p class="flex items-center gap-2 text-sm text-muted">
+      <Icon name="calendar" class="size-4 shrink-0" />
+      {agendaDate(e)}
+    </p>
+    {e.venue && (
+      <p class="flex items-center gap-2 text-sm text-muted">
+        <Icon name="pin" class="size-4 shrink-0" />
+        {e.venue}
+      </p>
+    )}
+    {e.organiser && (
+      <p class="flex items-center gap-2 text-sm text-muted">
+        <Icon name="building" class="size-4 shrink-0" />
+        By {e.organiser}
+      </p>
+    )}
+    {e.summary && <p class="line-clamp-3 text-sm">{e.summary}</p>}
+    {e.lineup.length > 0 && (
+      <p class="line-clamp-2 text-sm">
+        <span class="font-semibold text-navy">Lineup:</span> {e.lineup.slice(0, 3).join(', ')}
+        {e.lineup.length > 3 && ` +${e.lineup.length - 3}`}
+      </p>
+    )}
+    <p class="mt-auto flex items-center gap-1.5 pt-2 text-sm font-semibold text-accent">
+      Details and event website <Icon name="arrow" class="size-4" />
+    </p>
+  </div>
+</Card>

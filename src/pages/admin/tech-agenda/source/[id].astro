@@ -1,0 +1,130 @@
+---
+import { eq } from 'drizzle-orm';
+import AdminLayout from '../../../../layouts/AdminLayout.astro';
+import FormField from '../../../../components/FormField.astro';
+import Alert from '../../../../components/Alert.astro';
+import Button from '../../../../components/Button.astro';
+import { getDb } from '../../../../db';
+import { agendaSources } from '../../../../db/schema';
+import { SourceForm } from '../../../../lib/agenda-admin';
+import { REGIONS } from '../../../../lib/agenda';
+import { fieldErrors, formToObject } from '../../../../lib/forms';
+import { audit } from '../../../../lib/orgs';
+import { formatDate } from '../../../../lib/format';
+
+const actor = Astro.locals.adminEmail ?? 'admin';
+const db = getDb();
+const [s] = await db
+  .select()
+  .from(agendaSources)
+  .where(eq(agendaSources.id, Number(Astro.params.id)))
+  .limit(1);
+if (!s) return Astro.redirect('/admin/tech-agenda?tab=sources');
+let errors: Record<string, string> = {};
+let values: Record<string, unknown> = { ...s };
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (form.get('delete') === '1') {
+    await db.delete(agendaSources).where(eq(agendaSources.id, s.id));
+    await audit(actor, 'source-delete', 'agenda_source', s.id, { name: s.name });
+    return Astro.redirect('/admin/tech-agenda?tab=sources&saved=deleted');
+  }
+  values = formToObject(form);
+  const parsed = SourceForm.safeParse(values);
+  if (!parsed.success) errors = fieldErrors(parsed.error);
+  else {
+    const f = parsed.data;
+    try {
+      await db
+        .update(agendaSources)
+        .set({
+          ...f,
+          name: f.name || s.name,
+          nextCheckAt: f.url !== s.url ? new Date() : s.nextCheckAt,
+        })
+        .where(eq(agendaSources.id, s.id));
+      await audit(
+        actor,
+        'source-update',
+        'agenda_source',
+        s.id,
+        { name: s.name, url: s.url },
+        { name: f.name, url: f.url },
+      );
+      return Astro.redirect('/admin/tech-agenda?tab=sources&saved=1');
+    } catch {
+      errors.url = 'Another source already reads this page.';
+    }
+  }
+}
+const v = (k: string) => (values[k] as string | null | undefined) ?? '';
+---
+
+<AdminLayout
+  title={s.name}
+  intro={
+    s.lastCheckedAt
+      ? `Last read on ${formatDate(s.lastCheckedAt)}: ${s.lastFound} tech events seen.`
+      : 'Not read yet.'
+  }
+  trail={[{ href: '/admin/tech-agenda?tab=sources', label: 'Tech agenda sources' }]}
+>
+  <form method="post" class="admin-panel space-y-5">
+    {s.lastError && <Alert tone="warning">Last error: {s.lastError}</Alert>}
+    <FormField name="name" label="Name" value={v('name')} maxlength={120} />
+    <FormField
+      name="url"
+      label="Page address"
+      type="url"
+      required
+      value={v('url')}
+      error={errors.url}
+    />
+    <div class="grid gap-4 md:grid-cols-3">
+      <FormField
+        name="region"
+        label="Region"
+        value={v('region')}
+        required
+        options={REGIONS.map((r) => ({ value: r.key, label: r.label }))}
+        hint="Used when a page doesn't say where an event is."
+      />
+      <FormField
+        name="frequency"
+        label="Read"
+        value={v('frequency')}
+        required
+        options={[
+          { value: 'daily', label: 'Every day' },
+          { value: 'weekly', label: 'Every Monday' },
+        ]}
+      />
+      <FormField
+        name="publish"
+        label="New events"
+        value={v('publish')}
+        required
+        options={[
+          { value: 'review', label: 'Review first' },
+          { value: 'auto', label: 'Publish automatically' },
+        ]}
+      />
+    </div>
+    <div class="flex flex-wrap gap-3">
+      <Button type="submit">Save</Button>
+      <Button href="/admin/tech-agenda?tab=sources" variant="secondary">
+        Cancel
+      </Button>
+    </div>
+  </form>
+  <form
+    method="post"
+    class="mt-4"
+    data-confirm={`Remove ${s.name}? Its events stay on the agenda.`}
+  >
+    <input type="hidden" name="delete" value="1" />
+    <Button type="submit" variant="danger">
+      Remove this source
+    </Button>
+  </form>
+</AdminLayout>

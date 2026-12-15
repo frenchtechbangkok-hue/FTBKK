@@ -1,0 +1,633 @@
+---
+import { eq } from 'drizzle-orm';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import PageTabs from '../../../components/admin/PageTabs.astro';
+import StatRow from '../../../components/admin/StatRow.astro';
+import EmptyState from '../../../components/admin/EmptyState.astro';
+import Alert from '../../../components/Alert.astro';
+import Badge from '../../../components/Badge.astro';
+import Button from '../../../components/Button.astro';
+import { getDb } from '../../../db';
+import { agendaEvents, agendaSources } from '../../../db/schema';
+import {
+  EventAction,
+  ScoutingForm,
+  SourceAction,
+  SourceForm,
+  addSource,
+  agendaFigures,
+  eventById,
+  publishedList,
+  reviewList,
+  sourceList,
+} from '../../../lib/agenda-admin';
+import { DEFAULT_LOOK_FOR, REGIONS, agendaDate, regionLabel } from '../../../lib/agenda';
+import { fieldErrors, formToObject } from '../../../lib/forms';
+import { audit } from '../../../lib/orgs';
+import { getSettings } from '../../../lib/settings';
+import { formatDate, formatTime, mediaUrl } from '../../../lib/format';
+import { saveScouting } from '../../../lib/agenda-admin';
+
+const actor = Astro.locals.adminEmail ?? 'admin';
+const params = Astro.url.searchParams;
+const tab =
+  (['review', 'published', 'sources'] as const).find((t) => t === params.get('tab')) ?? 'review';
+const view =
+  (['upcoming', 'past', 'hidden'] as const).find((v) => v === params.get('view')) ?? 'upcoming';
+let error = '';
+let sourceErrors: Record<string, string> = {};
+let notice = params.get('notice') ?? '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const kind = String(form.get('form') ?? '');
+  const db = getDb();
+  if (kind === 'event') {
+    const parsed = EventAction.safeParse(formToObject(form));
+    const e = parsed.success ? await eventById(parsed.data.id) : null;
+    if (!parsed.success || !e) error = 'That event no longer exists.';
+    else {
+      const { action, addSource: alsoSource } = parsed.data;
+      if (action === 'merge') {
+        const { mergeInto } = await import('../../../lib/agenda-run');
+        await mergeInto(e);
+      } else {
+        const status = {
+          publish: 'published',
+          reject: 'rejected',
+          hide: 'hidden',
+          review: 'review',
+        }[action];
+        await db
+          .update(agendaEvents)
+          .set({
+            status: status as 'published',
+            publishedAt: action === 'publish' ? (e.publishedAt ?? new Date()) : e.publishedAt,
+            dupOf: action === 'publish' ? null : e.dupOf,
+            updatedAt: new Date(),
+          })
+          .where(eq(agendaEvents.id, e.id));
+      }
+      if (alsoSource && e.organiserUrl)
+        await addSource(
+          {
+            name: e.organiser ?? '',
+            url: e.organiserUrl,
+            region: e.region as 'bangkok',
+            frequency: 'weekly',
+            publish: 'review',
+          },
+          actor,
+        );
+      await audit(actor, action, 'agenda_event', e.id, null, { title: e.title });
+      return Astro.redirect(`/admin/tech-agenda?tab=${tab}&view=${view}&saved=done`);
+    }
+  } else if (kind === 'source-add') {
+    const parsed = SourceForm.safeParse(formToObject(form));
+    if (!parsed.success) sourceErrors = fieldErrors(parsed.error);
+    else {
+      const row = await addSource(parsed.data, actor);
+      if (!row) sourceErrors.url = 'This page is already a source.';
+      else {
+        const { checkSource } = await import('../../../lib/agenda-run');
+        const r = await checkSource(row);
+        const msg = r.ok
+          ? `Added. ${r.found} event${r.found === 1 ? '' : 's'} found on the page, ${r.added} new: their pages are read in the next minutes.`
+          : `Added, but the page could not be read: ${r.error}`;
+        return Astro.redirect(`/admin/tech-agenda?tab=sources&notice=${encodeURIComponent(msg)}`);
+      }
+    }
+  } else if (kind === 'source') {
+    const parsed = SourceAction.safeParse(formToObject(form));
+    const [s] = parsed.success
+      ? await db.select().from(agendaSources).where(eq(agendaSources.id, parsed.data.id)).limit(1)
+      : [];
+    if (!parsed.success || !s) error = 'That source no longer exists.';
+    else {
+      const { action } = parsed.data;
+      let msg = 'Done.';
+      if (action === 'check') {
+        const { checkSource } = await import('../../../lib/agenda-run');
+        const r = await checkSource(s);
+        msg = r.ok
+          ? `${s.name}: ${r.found} event${r.found === 1 ? '' : 's'} found, ${r.added} new, ${r.updated} updated.`
+          : `${s.name} could not be read: ${r.error}`;
+      } else if (action === 'delete') {
+        await db.delete(agendaSources).where(eq(agendaSources.id, s.id));
+        msg = `${s.name} removed. Its events stay on the agenda.`;
+      } else
+        await db
+          .update(agendaSources)
+          .set({ status: action === 'pause' ? 'paused' : 'active', nextCheckAt: new Date() })
+          .where(eq(agendaSources.id, s.id));
+      await audit(actor, `source-${action}`, 'agenda_source', s.id, null, { name: s.name });
+      return Astro.redirect(`/admin/tech-agenda?tab=sources&notice=${encodeURIComponent(msg)}`);
+    }
+  } else if (kind === 'scouting') {
+    const parsed = ScoutingForm.safeParse(formToObject(form, ['regions']));
+    if (!parsed.success) error = parsed.error.issues[0]?.message ?? 'That did not work.';
+    else {
+      await saveScouting(parsed.data, actor);
+      return Astro.redirect('/admin/tech-agenda?tab=sources&saved=1');
+    }
+  } else if (kind === 'check-all') {
+    const { checkAllSoon } = await import('../../../lib/agenda-run');
+    await checkAllSoon();
+    await audit(actor, 'check-all', 'agenda_source', null);
+    notice =
+      'Every source is read again in the next runs, one every 5 minutes. New events show in To review as they come.';
+    return Astro.redirect(`/admin/tech-agenda?tab=${tab}&notice=${encodeURIComponent(notice)}`);
+  }
+}
+
+const [figures, sources, settings] = await Promise.all([
+  agendaFigures(),
+  sourceList(),
+  getSettings(),
+]);
+const review = tab === 'review' ? await reviewList() : [];
+const published = tab === 'published' ? await publishedList(view) : [];
+const dupIds = [...new Set(review.flatMap((e) => (e.dupOf ? [e.dupOf] : [])))];
+const dups = new Map(
+  (await Promise.all(dupIds.map((i) => eventById(i)))).flatMap((e) => (e ? [[e.id, e]] : [])),
+);
+const suggestions =
+  tab === 'sources'
+    ? await (await import('../../../lib/agenda-run')).suggestedSources(sources)
+    : [];
+const failing = sources.filter((s) => s.failCount >= 3).length;
+const tabs = [
+  { href: '?tab=review', label: `To review (${figures.review})`, current: tab === 'review' },
+  {
+    href: '?tab=published',
+    label: `Published (${figures.published})`,
+    current: tab === 'published',
+  },
+  { href: '?tab=sources', label: `Sources (${sources.length})`, current: tab === 'sources' },
+];
+const regions = settings.agendaRegions;
+const kindOf = (url: string) =>
+  /\.ics(\?|$)|\/ics\b|webcal:/i.test(url)
+    ? 'Calendar feed'
+    : /luma\.com|lu\.ma/.test(url)
+      ? 'Luma'
+      : /eventbrite\./.test(url)
+        ? 'Eventbrite'
+        : /meetup\.com/.test(url)
+          ? 'Meetup'
+          : /dev\.events/.test(url)
+            ? 'dev.events'
+            : 'Web page';
+const when = (d: Date | null) =>
+  d ? `${formatDate(d, { day: 'numeric', month: 'short' })}, ${formatTime(d)}` : 'Not yet';
+---
+
+<AdminLayout
+  title="Tech agenda"
+  intro="Tech events run by others, shown on the public Tech agenda page. New ones are found every morning from the sources."
+>
+  <Button slot="actions" href="/tech-agenda" variant="secondary">
+    View the page
+  </Button>
+  <form slot="actions" method="post">
+    <input type="hidden" name="form" value="check-all" />
+    <Button type="submit" variant="secondary">
+      Look for new events now
+    </Button>
+  </form>
+  <Fragment slot="help">
+    <p>
+      Every morning at 09:00 the site reads each source (a listing site such as dev.events,
+      Eventbrite, Luma or Meetup, an organiser's events page, or a calendar feed). Workers AI keeps
+      the tech events, then reads each new event's own page for the date, venue, price, picture,
+      program and lineup. Events from a source set to "Publish automatically" go live at once; the
+      others wait here in To review. Events suggested by visitors always wait for a review. Your
+      edits are kept: the next checks don't change an event you saved.
+    </p>
+  </Fragment>
+  <PageTabs label="Tech agenda" tabs={tabs} />
+  {error && (
+    <Alert tone="danger" class="mb-4">
+      {error}
+    </Alert>
+  )}
+  {notice && (
+    <Alert tone="info" class="mb-4">
+      {notice}
+    </Alert>
+  )}
+
+  <section class="admin-panel mb-6">
+    <StatRow
+      items={[
+        {
+          label: 'To review',
+          value: figures.review,
+          hint: figures.pending ? `${figures.pending} more being read` : undefined,
+        },
+        { label: 'Upcoming, published', value: figures.published },
+        {
+          label: 'Found in the last 24 h',
+          value: figures.foundToday,
+          hint: `${figures.publishedToday} published`,
+        },
+        {
+          label: 'Sources',
+          value: sources.filter((s) => s.status === 'active').length,
+          hint: failing ? `${failing} failing` : 'All reading fine',
+        },
+      ]}
+    />
+  </section>
+
+  {tab === 'review' && (
+    <div class="space-y-4">
+      {review.length === 0 && (
+        <EmptyState
+          text="Nothing to review."
+          hint={
+            figures.pending
+              ? 'Event pages are being read: they show here within a few minutes.'
+              : 'New events show here after the next morning check.'
+          }
+        />
+      )}
+      {review.map((e) => {
+        const dup = e.dupOf ? dups.get(e.dupOf) : null;
+        const cover = mediaUrl(e.imageKey);
+        return (
+          <article class="admin-panel grid gap-5 md:grid-cols-[14rem_1fr]">
+            {cover ? (
+              <img src={cover} alt="" class="aspect-[16/9] w-full rounded-lg object-cover" />
+            ) : (
+              <div class="flex aspect-[16/9] items-center justify-center rounded-lg bg-surface text-sm text-muted">
+                No picture
+              </div>
+            )}
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <h2 class="text-base">
+                  <a href={`/admin/tech-agenda/${e.id}`}>{e.title}</a>
+                </h2>
+                <div class="flex flex-wrap gap-2">
+                  {e.big && <Badge tone="brand">Big conference</Badge>}
+                  <Badge tone="neutral">{regionLabel(e.region)}</Badge>
+                </div>
+              </div>
+              <dl class="mt-3 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[9rem_1fr]">
+                <dt class="text-muted">When</dt>
+                <dd>{agendaDate(e)}</dd>
+                <dt class="text-muted">Where</dt>
+                <dd>{[e.venue, e.city].filter(Boolean).join(', ') || 'Not found'}</dd>
+                <dt class="text-muted">Price</dt>
+                <dd>{e.price ?? 'Not found'}</dd>
+                <dt class="text-muted">Organiser</dt>
+                <dd>{e.organiser ?? 'Not found'}</dd>
+                <dt class="text-muted">Topics</dt>
+                <dd>{e.topics.join(', ') || 'None'}</dd>
+                <dt class="text-muted">Lineup</dt>
+                <dd>{e.lineup.join(', ') || 'None listed'}</dd>
+                <dt class="text-muted">Summary</dt>
+                <dd>{e.summary ?? 'None'}</dd>
+                <dt class="text-muted">Event website</dt>
+                <dd class="break-all">
+                  <a href={e.url} target="_blank" rel="noopener">
+                    {e.url}
+                  </a>
+                </dd>
+                <dt class="text-muted">Found by</dt>
+                <dd>
+                  {e.foundVia || 'The team'}
+                  {e.suggestedBy && ` (${e.suggestedBy})`}
+                </dd>
+              </dl>
+              {e.notes.map((n) => (
+                <p class="mt-3 rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning">{n}</p>
+              ))}
+              {dup && (
+                <p class="mt-3 rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning">
+                  Maybe the same event as <a href={`/admin/tech-agenda/${dup.id}`}>{dup.title}</a> (
+                  {agendaDate(dup)}, {dup.status === 'published' ? 'published' : 'to review'}).
+                  Merge adds what this one knows to it and drops this one.
+                </p>
+              )}
+              <form method="post" class="mt-4 flex flex-wrap items-center gap-2">
+                <input type="hidden" name="form" value="event" />
+                <input type="hidden" name="id" value={e.id} />
+                <Button
+                  size="sm"
+                  type="submit"
+                  name="action"
+                  value="publish"
+                  disabled={!e.startsAt}
+                >
+                  Publish
+                </Button>
+                <Button size="sm" variant="secondary" href={`/admin/tech-agenda/${e.id}`}>
+                  Edit first
+                </Button>
+                {dup && (
+                  <Button size="sm" variant="secondary" type="submit" name="action" value="merge">
+                    Merge
+                  </Button>
+                )}
+                <Button size="sm" variant="danger" type="submit" name="action" value="reject">
+                  Not relevant
+                </Button>
+                {e.organiserUrl && !sources.some((s) => s.url === e.organiserUrl) && (
+                  <label class="ml-auto flex items-center gap-2 text-sm text-muted">
+                    <input type="checkbox" name="addSource" /> Also add{' '}
+                    {e.organiser ?? 'this organiser'} as a source
+                  </label>
+                )}
+              </form>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  )}
+
+  {tab === 'published' && (
+    <div class="admin-panel overflow-x-auto">
+      <nav aria-label="Which events" class="mb-4 flex flex-wrap gap-2">
+        {(['upcoming', 'past', 'hidden'] as const).map((v) => (
+          <a
+            href={`?tab=published&view=${v}`}
+            class="chip"
+            aria-current={view === v ? 'true' : undefined}
+          >
+            {{ upcoming: 'Upcoming', past: 'Past', hidden: 'Hidden and not relevant' }[v]}
+          </a>
+        ))}
+      </nav>
+      {published.length === 0 ? (
+        <EmptyState text="No events here yet." />
+      ) : (
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Event</th>
+              <th>Where</th>
+              <th>Price</th>
+              <th>Found by</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {published.map((e) => (
+              <tr>
+                <td class="whitespace-nowrap">{agendaDate(e)}</td>
+                <td class="font-semibold">
+                  <a href={`/admin/tech-agenda/${e.id}`}>{e.title}</a>
+                  {e.big && (
+                    <Badge tone="brand" class="ml-2">
+                      Big conference
+                    </Badge>
+                  )}
+                  {e.notes
+                    .filter((n) => n.startsWith('Date changed'))
+                    .map((n) => (
+                      <span class="block text-xs font-normal text-warning">{n}</span>
+                    ))}
+                </td>
+                <td>{e.city ?? regionLabel(e.region)}</td>
+                <td>{e.price ?? ''}</td>
+                <td>{e.foundVia}</td>
+                <td class="whitespace-nowrap">
+                  <form method="post" class="flex gap-2">
+                    <input type="hidden" name="form" value="event" />
+                    <input type="hidden" name="id" value={e.id} />
+                    {e.status === 'published' ? (
+                      <Button size="sm" variant="ghost" type="submit" name="action" value="hide">
+                        Hide
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="ghost" type="submit" name="action" value="review">
+                        Back to review
+                      </Button>
+                    )}
+                  </form>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  )}
+
+  {tab === 'sources' && (
+    <div class="space-y-6">
+      <section class="admin-panel">
+        <h2 class="text-base">Add a source</h2>
+        <p class="mt-1 text-sm text-muted">
+          Paste any page that lists events: a Luma calendar, a Meetup group, an Eventbrite search,
+          an organiser's events page or a calendar feed (.ics). It is read now, then every morning.
+        </p>
+        <form
+          method="post"
+          class="mt-4 grid gap-3 md:grid-cols-[2fr_1.2fr_1fr_1fr_1.2fr] md:items-end"
+        >
+          <input type="hidden" name="form" value="source-add" />
+          <label class="text-sm font-semibold">
+            Page address
+            <input name="url" class="admin-input mt-1" required placeholder="https://luma.com/…" />
+            {sourceErrors.url && (
+              <span class="mt-1 block text-xs text-danger">{sourceErrors.url}</span>
+            )}
+          </label>
+          <label class="text-sm font-semibold">
+            Name (optional)
+            <input name="name" class="admin-input mt-1" placeholder="Bangkok AI Builders" />
+          </label>
+          <label class="text-sm font-semibold">
+            Region
+            <select name="region" class="admin-input mt-1">
+              {REGIONS.map((r) => (
+                <option value={r.key}>{r.label}</option>
+              ))}
+            </select>
+          </label>
+          <label class="text-sm font-semibold">
+            Read
+            <select name="frequency" class="admin-input mt-1">
+              <option value="daily">Every day</option>
+              <option value="weekly">Every Monday</option>
+            </select>
+          </label>
+          <label class="text-sm font-semibold">
+            New events
+            <select name="publish" class="admin-input mt-1">
+              <option value="review">Review first</option>
+              <option value="auto">Publish automatically</option>
+            </select>
+          </label>
+          <div class="md:col-span-5">
+            <Button type="submit">Add and read now</Button>
+          </div>
+        </form>
+      </section>
+
+      <section class="admin-panel overflow-x-auto">
+        <h2 class="mb-3 text-base">Sources</h2>
+        {sources.length === 0 ? (
+          <EmptyState text="No sources yet." hint="Add the first page above." />
+        ) : (
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Kind</th>
+                <th>Region</th>
+                <th>Read</th>
+                <th>Last read</th>
+                <th>Events seen</th>
+                <th>New events</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {sources.map((s) => (
+                <tr class={s.status === 'paused' ? 'opacity-60' : ''}>
+                  <td class="font-semibold">
+                    <a href={s.url} target="_blank" rel="noopener">
+                      {s.name}
+                    </a>
+                    {s.status === 'paused' && (
+                      <Badge tone="neutral" class="ml-2">
+                        Paused
+                      </Badge>
+                    )}
+                  </td>
+                  <td>{kindOf(s.url)}</td>
+                  <td>{regionLabel(s.region)}</td>
+                  <td>{s.frequency === 'weekly' ? 'Mondays' : 'Daily'}</td>
+                  <td>
+                    {s.failCount > 0 ? (
+                      <span title={s.lastError ?? ''}>
+                        <Badge tone={s.failCount >= 3 ? 'danger' : 'warning'}>
+                          Failed {s.failCount === 1 ? 'once' : `${s.failCount} times in a row`}
+                        </Badge>
+                        <span class="mt-1 block max-w-56 text-xs text-muted">{s.lastError}</span>
+                      </span>
+                    ) : (
+                      when(s.lastCheckedAt)
+                    )}
+                  </td>
+                  <td>{s.lastCheckedAt ? s.lastFound : ''}</td>
+                  <td>
+                    {s.publish === 'auto' ? (
+                      <Badge tone="success">Publish automatically</Badge>
+                    ) : (
+                      <Badge tone="neutral">Review first</Badge>
+                    )}
+                  </td>
+                  <td class="whitespace-nowrap">
+                    <form method="post" class="flex flex-wrap gap-1">
+                      <input type="hidden" name="form" value="source" />
+                      <input type="hidden" name="id" value={s.id} />
+                      <Button size="sm" variant="ghost" type="submit" name="action" value="check">
+                        Read now
+                      </Button>
+                      <Button size="sm" variant="ghost" href={`/admin/tech-agenda/source/${s.id}`}>
+                        Edit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        type="submit"
+                        name="action"
+                        value={s.status === 'paused' ? 'resume' : 'pause'}
+                      >
+                        {s.status === 'paused' ? 'Resume' : 'Pause'}
+                      </Button>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p class="mt-3 text-xs text-muted">
+          "Events seen" counts the tech events on the page at its last reading. A page built only by
+          JavaScript can show 0: then use its calendar feed (.ics) or the organiser's own page.
+        </p>
+      </section>
+
+      <section class="admin-panel">
+        <h2 class="text-base">What the AI looks for</h2>
+        <p class="mt-1 text-sm text-muted">
+          Workers AI uses this to keep only tech events from the listing sites, and drops events
+          outside the regions ticked here.
+        </p>
+        <form method="post" class="mt-4 grid gap-4 md:grid-cols-2">
+          <input type="hidden" name="form" value="scouting" />
+          <label class="text-sm font-semibold">
+            What counts as a tech event
+            <textarea
+              name="lookFor"
+              class="admin-input mt-1"
+              rows="4"
+              maxlength="1000"
+              placeholder={DEFAULT_LOOK_FOR}
+            >{settings.agendaLookFor}</textarea>
+            <span class="mt-1 block text-xs font-normal text-muted">
+              Empty = the default shown in grey.
+            </span>
+          </label>
+          <fieldset class="text-sm">
+            <legend class="font-semibold">Regions kept</legend>
+            <div class="mt-2 flex flex-wrap gap-3">
+              {REGIONS.map((r) => (
+                <label class="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    name="regions"
+                    value={r.key}
+                    checked={!regions.length || regions.includes(r.key)}
+                  />{' '}
+                  {r.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div class="md:col-span-2">
+            <Button type="submit">Save</Button>
+          </div>
+        </form>
+      </section>
+
+      {suggestions.length > 0 && (
+        <section class="admin-panel">
+          <h2 class="text-base">Suggested sources</h2>
+          <p class="mt-1 text-sm text-muted">
+            Organisers whose events keep coming from the listing sites. Reading their own page finds
+            their events sooner.
+          </p>
+          <ul class="mt-2 divide-y divide-line text-sm">
+            {suggestions.map((g) => (
+              <li class="flex flex-wrap items-center gap-3 py-2">
+                <span class="font-semibold">{g.organiser ?? g.url}</span>
+                <span class="break-all text-muted">
+                  {g.url} · {g.n} events
+                </span>
+                <form method="post" class="ml-auto">
+                  <input type="hidden" name="form" value="source-add" />
+                  <input type="hidden" name="url" value={g.url} />
+                  <input type="hidden" name="name" value={g.organiser ?? ''} />
+                  <input type="hidden" name="region" value="bangkok" />
+                  <input type="hidden" name="frequency" value="weekly" />
+                  <Button size="sm" variant="secondary" type="submit">
+                    Add as source
+                  </Button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )}
+</AdminLayout>

@@ -4,11 +4,11 @@
  */
 import { and, count, eq, isNull } from 'drizzle-orm';
 import { getDb } from '../db';
-import { members, submissions } from '../db/schema';
+import { agendaEvents, members, submissions } from '../db/schema';
 import { moderationQueue } from './cron-directory';
 import { failedSocialPosts } from './dashboard';
 
-export type MenuCountKey = 'directory' | 'messages' | 'members' | 'social';
+export type MenuCountKey = 'directory' | 'messages' | 'members' | 'social' | 'agenda';
 
 export interface NavLink {
   href: string;
@@ -61,6 +61,7 @@ export const MENU: NavGroup[] = [
       { href: '/admin/site-texts', label: 'Page texts' },
       { href: '/admin/people', label: 'Board and speakers' },
       { href: '/admin/settings?section=guides', label: 'Guide pages' },
+      { href: '/admin/tech-agenda', label: 'Tech agenda', count: 'agenda' },
     ],
   },
   {
@@ -115,7 +116,7 @@ export const groupCount = (g: NavGroup, counts: Partial<MenuCounts>) =>
 export async function menuCounts(now = new Date()): Promise<Partial<MenuCounts>> {
   try {
     const db = getDb();
-    const [queue, [unread], [unreviewed], social] = await Promise.all([
+    const [queue, [unread], [unreviewed], social, [agenda]] = await Promise.all([
       moderationQueue(),
       db.select({ n: count() }).from(submissions).where(eq(submissions.status, 'new')),
       db
@@ -123,6 +124,7 @@ export async function menuCounts(now = new Date()): Promise<Partial<MenuCounts>>
         .from(members)
         .where(and(eq(members.status, 'active'), isNull(members.reviewedAt))),
       failedSocialPosts(now),
+      db.select({ n: count() }).from(agendaEvents).where(eq(agendaEvents.status, 'review')),
     ]);
     return {
       directory:
@@ -133,6 +135,7 @@ export async function menuCounts(now = new Date()): Promise<Partial<MenuCounts>>
       messages: unread?.n ?? 0,
       members: unreviewed?.n ?? 0,
       social,
+      agenda: agenda?.n ?? 0,
     };
   } catch {
     return {};

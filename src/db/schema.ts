@@ -1031,3 +1031,116 @@ export const alertPrefs = sqliteTable('alert_prefs', {
 });
 
 export type AlertPrefsRow = typeof alertPrefs.$inferSelect;
+
+// ---------- tech agenda (lib/agenda.ts, lib/agenda-run.ts) ----------
+
+/**
+ * A page read every morning for tech events run by others (Admin > Tech agenda > Sources): a
+ * listing site (dev.events, Eventbrite, Luma, Meetup), an organiser's events page or a calendar feed.
+ */
+export const agendaSources = sqliteTable(
+  'agenda_sources',
+  {
+    id: id(),
+    name: text('name').notNull(),
+    url: text('url').notNull(),
+    /** lib/agenda.ts REGIONS: the region its events are in when a page doesn't say. */
+    region: text('region').notNull().default('bangkok'),
+    frequency: text('frequency', { enum: ['daily', 'weekly'] })
+      .notNull()
+      .default('daily'),
+    /** 'auto' = its tech events go live without a review. */
+    publish: text('publish', { enum: ['review', 'auto'] })
+      .notNull()
+      .default('review'),
+    status: text('status', { enum: ['active', 'paused'] })
+      .notNull()
+      .default('active'),
+    nextCheckAt: ts('next_check_at')
+      .notNull()
+      .default(sql`(unixepoch())`),
+    lastCheckedAt: ts('last_checked_at'),
+    lastOkAt: ts('last_ok_at'),
+    /** Failed checks in a row (0 after a good one). */
+    failCount: integer('fail_count').notNull().default(0),
+    lastError: text('last_error'),
+    /** Events seen on the page at the last good check. */
+    lastFound: integer('last_found').notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('agenda_sources_url').on(t.url)],
+);
+
+export interface AgendaProgramItem {
+  time: string;
+  title: string;
+}
+
+/**
+ * One event on the Tech agenda. 'pending' = found, its own page not read yet; 'review' = waits in
+ * To review; 'published'; 'hidden' (taken off by the team); 'rejected' (not relevant: kept so the
+ * same link never comes back).
+ */
+export const agendaEvents = sqliteTable(
+  'agenda_events',
+  {
+    id: id(),
+    slug: text('slug').notNull(),
+    status: text('status', { enum: ['pending', 'review', 'published', 'hidden', 'rejected'] })
+      .notNull()
+      .default('pending'),
+    sourceId: integer('source_id'),
+    /** In words, for the team: "Eventbrite: tech in Bangkok", "Suggested by a visitor"… */
+    foundVia: text('found_via').notNull().default(''),
+    /** The organiser's page for the event (where people register). */
+    url: text('url').notNull(),
+    /** url without tracking parameters, "www." or a trailing slash: the same event found twice. */
+    urlKey: text('url_key').notNull(),
+    title: text('title').notNull(),
+    organiser: text('organiser'),
+    organiserUrl: text('organiser_url'),
+    startsAt: ts('starts_at'),
+    endsAt: ts('ends_at'),
+    /** The event's own time zone (times show as on the organiser's page). */
+    tz: text('tz').notNull().default('Asia/Bangkok'),
+    region: text('region').notNull().default('bangkok'),
+    city: text('city'),
+    venue: text('venue'),
+    address: text('address'),
+    /** As people read it: "Free", "฿450", "From S$290". */
+    price: text('price'),
+    isFree: integer('is_free', { mode: 'boolean' }),
+    language: text('language'),
+    topics: json<string[]>('topics').notNull().default([]),
+    summary: text('summary'),
+    description: text('description'),
+    program: json<AgendaProgramItem[]>('program').notNull().default([]),
+    lineup: json<string[]>('lineup').notNull().default([]),
+    /** The picture on the organiser's page, copied to R2 (imageKey) when the event is read. */
+    imageUrl: text('image_url'),
+    imageKey: text('image_key'),
+    /** A big conference: shown in "Big conferences coming up". */
+    big: integer('big', { mode: 'boolean' }).notNull().default(false),
+    /** Warnings for the team ("Price not found on the page"). */
+    notes: json<string[]>('notes').notNull().default([]),
+    /** Maybe the same event as this one (another link): Merge or Publish both. */
+    dupOf: integer('dup_of'),
+    /** Times its page could not be read. */
+    attempts: integer('attempts').notNull().default(0),
+    /** Saved by the team: the next checks no longer change its details. */
+    adminEdited: integer('admin_edited', { mode: 'boolean' }).notNull().default(false),
+    /** The visitor's email when someone suggested it (optional). */
+    suggestedBy: text('suggested_by'),
+    publishedAt: ts('published_at'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('agenda_events_slug').on(t.slug),
+    uniqueIndex('agenda_events_url_key').on(t.urlKey),
+    index('agenda_events_status_start').on(t.status, t.startsAt),
+  ],
+);
+
+export type AgendaSource = typeof agendaSources.$inferSelect;
+export type AgendaEvent = typeof agendaEvents.$inferSelect;
