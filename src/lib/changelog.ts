@@ -22,6 +22,7 @@ export const RELEASES: Release[] = [
   {
     version: '26.12.17',
     date: '2026-12-15',
+    pr: 167,
     title: 'Each admin chooses their alerts: push, email or both',
     summary:
       "In Settings > My alerts (and in the phone app's Settings) each admin picks, for every alert (new member, listing to validate, contact message, new blog post, weekly summary, event tomorrow, event today), a push notification on their phone, an email, both or none; nothing changes until someone changes their choices.",
