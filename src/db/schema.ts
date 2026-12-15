@@ -1131,6 +1131,19 @@ export const agendaEvents = sqliteTable(
     adminEdited: integer('admin_edited', { mode: 'boolean' }).notNull().default(false),
     /** The visitor's email when someone suggested it (optional). */
     suggestedBy: text('suggested_by'),
+    /** The listing site's page the event was found on, when the link moved to the organiser's. */
+    listingUrl: text('listing_url'),
+    listingUrlKey: text('listing_url_key'),
+    /** When the event's page is read again (null: never, e.g. saved by the team or over). */
+    nextCheckAt: ts('next_check_at'),
+    checkedAt: ts('checked_at'),
+    /** Fingerprint of the page's text at the last read: unchanged, nothing to ask the AI. */
+    pageHash: text('page_hash'),
+    /** The double check of the last read: date, venue, price, link (ok, unconfirmed, conflict). */
+    checks: json<Record<string, string>>('checks').notNull().default({}),
+    /** 'photo' (the event's picture) or 'logo' (shown whole on a light tile). */
+    imageKind: text('image_kind'),
+    imageAttempts: integer('image_attempts').notNull().default(0),
     publishedAt: ts('published_at'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -1138,6 +1151,8 @@ export const agendaEvents = sqliteTable(
   (t) => [
     uniqueIndex('agenda_events_slug').on(t.slug),
     uniqueIndex('agenda_events_url_key').on(t.urlKey),
+    index('agenda_events_listing_url_key').on(t.listingUrlKey),
+    index('agenda_events_next_check').on(t.nextCheckAt),
     index('agenda_events_status_start').on(t.status, t.startsAt),
   ],
 );

@@ -137,6 +137,8 @@ export async function saveEvent(e: AgendaEvent, f: z.infer<typeof EventForm>, ac
     big: f.big,
     status: f.status,
     adminEdited: true,
+    // Saved by the team: never read again (the cron would not change it anyway).
+    nextCheckAt: null,
     dupOf: null,
     publishedAt: f.status === 'published' ? (e.publishedAt ?? new Date()) : e.publishedAt,
     updatedAt: new Date(),
