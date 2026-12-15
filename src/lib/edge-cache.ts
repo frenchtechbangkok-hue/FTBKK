@@ -106,8 +106,8 @@ export function changesContent(request: Request, res: Response) {
     /^\/api\/admin\/(?:[\w-]*preview|dashboard-traffic|post-views|checkin|walk-in|ai-recap)\b/.test(
       path,
     ) ||
-    // The phone app's sign-in, phone settings and check-in change nothing public.
-    /^\/api\/app\/(?:sign-in|verify|sign-out|device|checkin)\b/.test(path)
+    // The phone app's sign-in, phone settings, alert choices and check-in change nothing public.
+    /^\/api\/app\/(?:sign-in|verify|sign-out|device|alerts|checkin)\b/.test(path)
   );
 }
 

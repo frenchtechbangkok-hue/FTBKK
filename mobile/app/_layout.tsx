@@ -13,6 +13,8 @@ function openFromNotification(data: Record<string, unknown> | undefined) {
   if (screen === 'event' && typeof data?.id === 'number') router.push(`/event/${data.id}`);
   else if (screen === 'members' || screen === 'listings')
     router.navigate({ pathname: '/review', params: { tab: screen } });
+  else if (screen === 'post' && typeof data?.id === 'number') router.push(`/post/${data.id}`);
+  else if (screen === 'posts') router.navigate('/posts');
   else router.navigate('/');
 }
 

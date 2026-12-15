@@ -20,7 +20,8 @@ import {
 } from './email-templates';
 import { DAY_MS, MODERATION_TARGET_DAYS, ageDays, daysUntil } from './lifecycle';
 import { newMemberLine, newMembersSince } from './members';
-import { adminNotifyEmails, siteUrl } from './orgs';
+import { siteUrl } from './orgs';
+import { alertEmails } from './alerts';
 import { sendEmail } from './email';
 import { getSettings } from './settings';
 import { failedSocialPosts } from './dashboard';
@@ -729,7 +730,8 @@ export async function weeklySummaryEmail(now: Date, text?: EmailText | null) {
     summary: summaryLines(d, on, now),
   });
   return {
-    to: await adminNotifyEmails(settings),
+    // The people who chose it by email (Settings > My alerts).
+    to: await alertEmails('weeklySummary', settings),
     subject: w.subject,
     campaign: w.campaign,
     paragraphs: w.paragraphs,
@@ -738,8 +740,10 @@ export async function weeklySummaryEmail(now: Date, text?: EmailText | null) {
   };
 }
 
-/** Sends the summary to the Admin notifications addresses. Always sends. */
+/** Sends the summary to everyone who chose it by email, even on a quiet week. */
 export async function sendWeeklySummary(now: Date) {
-  await sendEmail(await weeklySummaryEmail(now));
+  const m = await weeklySummaryEmail(now);
+  if (!m.to.length) return 'nobody wants it by email';
+  await sendEmail(m);
   return 'sent';
 }

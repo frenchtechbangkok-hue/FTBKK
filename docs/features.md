@@ -687,8 +687,9 @@ first time = no earlier check-in as in `lib/regulars.ts`, new members = active m
 waiting list marked) and `{checkin}` (`/admin/events/<id>/checkin`, also the button). Switch:
 `teamEventReminder` in Settings > General, on by default. **Send me the one for the next event**
 (Emails > Event tomorrow (team)) sends the real email of the next event to the signed-in admin
-only, without marking it). Every team notification goes to the addresses in Settings > General > Admin notifications (the
-contact email when empty); **Send a test** there sends one right away and shows Resend's answer.
+only, without marking it). Team notifications go to the people of Settings > General > Admin notifications (the
+contact email when empty) and Settings > Mobile app, each as they chose in Settings > My alerts (see "Team alerts" below);
+**Send a test** in Settings > General sends one right away to the Admin notifications addresses and shows the service's answer.
 A contact form message whose email fails gets a note saying so in Messages.
 Lists built by the site (the weekly summary's `{summary}`) are placeholders (`{renewals}`)
 that must stay in the message (not only the subject or button), like a rejection `{reason}` or the contact form `{message}`. Optional
@@ -802,13 +803,48 @@ at once. Sign-ins and sign-outs go to the Actions log. API answers are `private,
 sign-in, phone settings and check-in calls don't clear the edge cache, the others do.
 
 **Push notifications** (`src/lib/app-push.ts`) go through Expo's push service (it forwards to
-Apple and Google); the app sends its Expo push token once allowed. "New to review": the 5-minute
-cron sends each phone one notification gathering the new members to review, listing requests and
-contact messages that arrived since its last one (`appPushDue` in `src/lib/cron.ts` is one small
-query, so quiet runs stay cheap). "Event today": at 09:00 Bangkok, one per published event of the
-day with its registrations; tapping opens the event for check-in. Each phone switches both in the
-app's Settings. Tokens Expo reports as gone are dropped. The optional secret `EXPO_ACCESS_TOKEN`
-is sent when set. Publishing the app to the stores: `mobile/README.md`.
+Apple and Google); the app sends its Expo push token once allowed. Which ones a person gets is
+their choice in "Team alerts" below (the app's Settings shows it as "My alerts", a Push and an
+Email switch per alert, `GET`/`POST /api/app/alerts`). "New to review": one notification per
+phone gathering the new members to review, listing requests and contact messages that arrived
+since its last one; tapping opens them. Tokens Expo reports as gone are dropped. The optional
+secret `EXPO_ACCESS_TOKEN` is sent when set. App builds from before the alert choices still send
+their two old switches (`notifyWaiting`, `notifyEvents` on `POST /api/app/device`): they now set
+the person's push choices (new member, listing, message; event today). Publishing the app to the
+stores: `mobile/README.md`.
+
+### Team alerts (Settings > My alerts)
+
+Each admin chooses, for every team alert, a **push** notification on their phones (the board
+app), an **email**, both or neither: on the website in Settings > **My alerts** (`/admin/alerts`,
+the signed-in admin's own choices, plus a read-only table of the team's), or in the phone app's
+Settings. Both edit the same choices (`alert_prefs`, one row per person, migration 0059; logic in
+`src/lib/alerts.ts`, sending in `src/lib/alerts-send.ts`). The alerts:
+
+| Alert                         | When                                                                          | Default push | Default email |
+| ----------------------------- | ----------------------------------------------------------------------------- | ------------ | ------------- |
+| New member                    | a member joins and waits for review (gathered every 5 minutes)                | on           | off           |
+| Ecosystem listing to validate | new listing, claim, listing change, company membership application (gathered) | on           | off           |
+| Contact form message          | at once by email (reply-to the sender); push gathered                         | on           | on            |
+| Blog post published           | a post goes live, a scheduled one at its time (gathered)                      | off          | off           |
+| Weekly summary                | Monday 9:00                                                                   | off          | on            |
+| Event tomorrow                | 9:00 the day before an event with registration                                | off          | on            |
+| Event today                   | 9:00 on the day of an event                                                   | on           | off           |
+
+Who can get them: the addresses of Settings > General > Admin notifications and the people of
+Settings > Mobile app; anyone else gets nothing. Without a saved choice the defaults apply, and
+the email defaults only for the Admin notifications addresses, so nothing changes until someone
+changes their choices (app-only people get no email unless they turn it on). Gathered alerts: the
+5-minute cron (`alertsDue` in `src/lib/cron.ts` is one small query, false until something new
+arrives after the oldest phone's or person's last alert) sends each phone one "New to review"
+push and one "New blog post" push, and each person one "New on the website" email listing the
+new members (name, company), listings (name, what) and posts, with links; every run moves all the
+marks to now, so turning an alert on never sends what came before. The weekly summary and
+day-before emails go to `alertEmails()` instead of the whole Admin notifications list (none sent
+when nobody wants them); their push is a short notification (what is waiting; the event, date and
+venue). "Event today" by email is a short email with the registrations and the check-in button.
+The Settings > General switch for the day-before email still turns it off for everyone. Changes
+go to the Actions log ("Changed the alerts of …", "in the mobile app" when made there).
 
 ## Design
 

@@ -10,14 +10,14 @@ import { runSocialPosts } from './social';
 import { runNewsletters } from './newsletters';
 import { runScheduledEventEmails } from './event-email-send';
 import { pruneMarkdownCache } from './markdown-cache';
-import { pushEventsToday, pushNewToReview } from './app-push';
+import { alertEventsToday, pushWeeklySummary, runNewAlerts } from './alerts-send';
 
 type Job = [string, () => Promise<unknown>];
 
 /**
- * The jobs of a run: those due every 5 minutes (when something is scheduled), the phone app's
- * "New to review" notifications (when something new arrived), plus the daily ones at 09:00
- * Bangkok.
+ * The jobs of a run: those due every 5 minutes (when something is scheduled), the team's alerts
+ * of what arrived (push and gathered emails, when something new arrived), plus the daily ones at
+ * 09:00 Bangkok.
  */
 export function cronJobs(
   now: Date,
@@ -32,7 +32,7 @@ export function cronJobs(
         ['event-emails', () => runScheduledEventEmails(now)],
       ]
     : [];
-  if (due.push) often.push(['app-push', () => pushNewToReview(now)]);
+  if (due.push) often.push(['alerts', () => runNewAlerts(now)]);
   const daily: Job[] = [
     ['event-reminders', () => sendEventReminders(now)],
     // The team's day-before email: key figures, notes and the check-in link (once per event).
@@ -41,6 +41,7 @@ export function cronJobs(
     ['directory', () => runDirectoryJobs(now)],
     // Its own job, so a failing directory step never holds back the Monday summary.
     ['weekly-summary', async () => (isMonday(now) ? sendWeeklySummary(now) : 'not Monday')],
+    ['weekly-summary-push', async () => (isMonday(now) ? pushWeeklySummary(now) : 'not Monday')],
     // Yearly reconfirmation, only once membership is open (emails must reach everyone).
     [
       'member-renewals',
@@ -49,8 +50,8 @@ export function cronJobs(
     ['backup', () => weeklyBackup(now)],
     // HTML of texts edited long ago (lib/markdown-cache.ts).
     ['markdown-cache', () => pruneMarkdownCache()],
-    // The phone app's "Event today" notification.
-    ['app-push-events', () => pushEventsToday(now)],
+    // "Event today", by push and/or email as each admin chose.
+    ['event-today', () => alertEventsToday(now)],
   ];
   return dailyRun ? [...often, ...daily] : often;
 }

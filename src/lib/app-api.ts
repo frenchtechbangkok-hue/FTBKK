@@ -26,6 +26,8 @@ import { isExpoToken } from './app-push';
 import { rateLimit } from './ratelimit';
 import { sendEmail } from './email';
 import { CODE_MINUTES } from './app-auth';
+import { ALERTS, cleanPrefs, prefsFor, savePrefs, type StoredPrefs } from './alerts';
+import { audit } from './orgs';
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -120,25 +122,62 @@ export async function handleAppApi(request: Request, path: string): Promise<Resp
   const actor = device.email;
 
   switch (`${method} ${route ?? ''}${id !== null ? '/:id' : ''}`) {
-    case 'GET me':
+    case 'GET me': {
+      const { prefs } = await prefsFor(device.email);
       return json({
         email: device.email,
         device: {
           id: device.id,
           name: device.name,
           push: !!device.pushToken,
-          notifyWaiting: device.notifyWaiting,
-          notifyEvents: device.notifyEvents,
+          // For app builds from before the alert choices (lib/alerts.ts).
+          notifyWaiting: prefs.newMember.push,
+          notifyEvents: prefs.eventToday.push,
         },
       });
+    }
     case 'POST device': {
       const parsed = DeviceUpdate.safeParse(await body(request));
       if (!parsed.success) return fail('Invalid settings.');
-      const patch = Object.fromEntries(
-        Object.entries(parsed.data).filter(([, v]) => v !== undefined),
+      const { pushToken, notifyWaiting, notifyEvents } = parsed.data;
+      if (pushToken !== undefined)
+        await getDb().update(appDevices).set({ pushToken }).where(eq(appDevices.id, device.id));
+      // The two switches of older app builds now set the person's alert choices.
+      const old: StoredPrefs = {};
+      if (notifyWaiting !== undefined)
+        for (const k of ['newMember', 'listing', 'message']) old[k] = { push: notifyWaiting };
+      if (notifyEvents !== undefined) old.eventToday = { push: notifyEvents };
+      if (Object.keys(old).length) await savePrefs(device.email, old);
+      return json({ ok: true });
+    }
+    case 'GET alerts': {
+      const p = await prefsFor(device.email);
+      return json({
+        alerts: ALERTS.map((a) => ({
+          key: a.key,
+          label: a.label,
+          hint: a.hint,
+          ...p.prefs[a.key],
+        })),
+        push: !!device.pushToken,
+      });
+    }
+    case 'POST alerts': {
+      const changes = cleanPrefs((await body(request)) as unknown);
+      if (!Object.keys(changes).length) return fail('Nothing to change.');
+      const { before, after } = await savePrefs(device.email, changes);
+      await audit(
+        actor,
+        'alert-prefs',
+        'settings',
+        null,
+        { prefs: before },
+        {
+          prefs: after,
+          email: device.email,
+          from: 'app',
+        },
       );
-      if (Object.keys(patch).length)
-        await getDb().update(appDevices).set(patch).where(eq(appDevices.id, device.id));
       return json({ ok: true });
     }
     case 'POST sign-out':
