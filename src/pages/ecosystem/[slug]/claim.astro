@@ -19,6 +19,7 @@ import {
   personalEmail,
 } from '../../../lib/forms';
 import { verifyTurnstile } from '../../../lib/turnstile';
+import { blockedBy } from '../../../lib/blocked-senders';
 import { rateLimit } from '../../../lib/ratelimit';
 import { issueToken } from '../../../lib/tokens';
 import { sendEmail } from '../../../lib/email';
@@ -52,6 +53,9 @@ if (Astro.request.method === 'POST' && !claimed) {
     !(await rateLimit(`claim-email:${parsed.data.email}`, 3, 3600))
   ) {
     errors.form = 'Too many requests. Please try again later.';
+  } else if (await blockedBy(parsed.data.email)) {
+    // A blocked sender sees the usual answer, but nothing is saved or emailed.
+    sent = true;
   } else {
     const [claim] = await getDb()
       .insert(claims)

@@ -540,6 +540,10 @@ export function describeAction(row: LogRow, names: LogNames = emptyNames()): Des
       case 'settings':
         if (action === 'update') return P('Changed site settings');
         if (action === 'partner_groups') return P('Edited the partner groups');
+        if (action === 'block_sender')
+          return P(`Blocked ${str(a.pattern) || 'a sender'} from the public forms`);
+        if (action === 'unblock_sender')
+          return P(`Unblocked ${str(b.pattern) || 'a sender'} on the public forms`);
         if (action === 'app-users') return P('Changed who can sign in to the mobile app');
         if (action === 'alert-prefs')
           return P(

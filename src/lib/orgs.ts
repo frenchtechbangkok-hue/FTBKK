@@ -295,7 +295,12 @@ export async function approveListing(org: Organisation, actor: string, now = new
   }
 }
 
-export async function rejectListing(org: Organisation, reason: string, actor: string) {
+export async function rejectListing(
+  org: Organisation,
+  reason: string,
+  actor: string,
+  notify = true,
+) {
   await getDb()
     .update(organisations)
     .set({ status: 'rejected', rejectionReason: reason, updatedAt: new Date() })
@@ -308,7 +313,7 @@ export async function rejectListing(org: Organisation, reason: string, actor: st
     { status: org.status },
     { status: 'rejected', reason },
   );
-  if (org.ownerEmails.length) {
+  if (notify && org.ownerEmails.length) {
     const w = await renderTemplate('directory.listing-rejected', { org: org.name, reason });
     await sendEmail({
       to: org.ownerEmails,

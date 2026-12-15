@@ -3,6 +3,10 @@ import { z } from 'zod';
 import { asc, eq, inArray } from 'drizzle-orm';
 import { getDb } from '../db';
 import { blockedSenders, messageNotes, submissions, type Submission } from '../db/schema';
+import { BlockPattern, canBlockDomain, domainOf, matchesPattern } from './blocked-senders';
+
+// Kept here too for older imports.
+export { blockedBy, canBlockDomain, domainOf } from './blocked-senders';
 
 export type MessageStatus = Submission['status'];
 
@@ -33,60 +37,6 @@ export const FOLDERS: { status: MessageStatus; label: string }[] = [
   { status: 'deleted', label: 'Deleted' },
 ];
 
-/** Webmail domains are shared by everyone, so they can only be blocked address by address. */
-const SHARED_DOMAINS = new Set([
-  'gmail.com',
-  'googlemail.com',
-  'outlook.com',
-  'hotmail.com',
-  'hotmail.fr',
-  'live.com',
-  'msn.com',
-  'yahoo.com',
-  'yahoo.fr',
-  'icloud.com',
-  'me.com',
-  'proton.me',
-  'protonmail.com',
-  'gmx.com',
-  'gmx.fr',
-  'orange.fr',
-  'free.fr',
-  'laposte.net',
-  'wanadoo.fr',
-  'aol.com',
-]);
-
-export const domainOf = (email: string) => email.trim().toLowerCase().split('@')[1] ?? '';
-export const canBlockDomain = (email: string) => {
-  const d = domainOf(email);
-  return d.includes('.') && !SHARED_DOMAINS.has(d);
-};
-
-/** The blocked pattern that matches this address, if any. */
-export async function blockedBy(email: string) {
-  const e = email.trim().toLowerCase();
-  const patterns = [e, `@${domainOf(e)}`];
-  const [hit] = await getDb()
-    .select({ pattern: blockedSenders.pattern })
-    .from(blockedSenders)
-    .where(inArray(blockedSenders.pattern, patterns));
-  return hit?.pattern ?? null;
-}
-
-const Pattern = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .max(254)
-  .regex(
-    /^([^@\s]+@|@)[^@\s]+\.[^@\s]+$/,
-    'Enter an address (name@example.com) or a domain (@example.com).',
-  )
-  .refine((p) => !p.startsWith('@') || !SHARED_DOMAINS.has(p.slice(1)), {
-    message: 'That domain is shared by many people: block the address instead.',
-  });
-
 export const MessageAction = z.discriminatedUnion('action', [
   z.object({
     action: z.enum(['new', 'answered', 'handled', 'deleted']),
@@ -105,7 +55,7 @@ export const MessageAction = z.discriminatedUnion('action', [
     /** Optionally file the message at the same time. */
     move: z.enum(['answered', 'handled']).optional(),
   }),
-  z.object({ action: z.literal('block'), pattern: Pattern }),
+  z.object({ action: z.literal('block'), pattern: BlockPattern }),
   z.object({ action: z.literal('unblock'), pattern: z.string().trim().toLowerCase().max(254) }),
 ]);
 export type MessageAction = z.infer<typeof MessageAction>;
@@ -176,7 +126,7 @@ async function moveBlockedToSpam(pattern: string, actor: string) {
   const ids = open
     .filter((s) => {
       const e = emailOf(s);
-      return pattern.startsWith('@') ? e.endsWith(pattern) : e === pattern;
+      return matchesPattern(e, pattern);
     })
     .map((s) => s.id);
   if (ids.length) await setStatus(ids, 'spam', actor, `sender ${pattern} blocked`);

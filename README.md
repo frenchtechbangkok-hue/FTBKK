@@ -50,7 +50,7 @@ are no roles. The menu:
 | **Dashboard**               | What is waiting for the team, the last 7 days, upcoming events, latest activity                                                                                                    |
 | **Events**                  | Events, registrations, check-in at the door from a phone                                                                                                                           |
 | **Community**               | Members, contacts (filters, tags, groups, merge duplicates), messages                                                                                                              |
-| **Ecosystem**               | Listings to review, all listings, partners, renewals                                                                                                                               |
+| **Ecosystem**               | Listings to review, all listings, partners, renewals, blocked senders                                                                                                              |
 | **Website**                 | Blog posts (event recaps drafted by AI), files, page texts, board and speakers, guide pages, Tech agenda                                                                           |
 | **Emails and social media** | Newsletters (block builder, scheduled, own figures), Email the community, scheduled social media posts on LinkedIn, Facebook and Instagram (how to connect them), automatic emails |
 | **Dashboards and insights** | Events and attendance, membership, website traffic (Cloudflare, plus visits from the site's emails), newsletters, emails sent (Resend and SES), Cloudflare usage                   |

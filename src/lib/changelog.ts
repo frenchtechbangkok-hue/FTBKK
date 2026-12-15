@@ -20,6 +20,13 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
+    version: '26.12.24',
+    date: '2026-12-15',
+    title: 'Ecosystem: block spam senders when rejecting',
+    summary:
+      'Each request to review in Ecosystem now has "Spam?" buttons that reject it without an email and block the address or its whole domain, along with their other open requests; blocked senders can no longer submit listings, claims, sign-ups or Tech agenda suggestions, the list is in Ecosystem > Blocked senders (to unblock), and @thereisnomoat.fyi is blocked already.',
+  },
+  {
     version: '26.12.23',
     date: '2026-12-15',
     pr: 173,

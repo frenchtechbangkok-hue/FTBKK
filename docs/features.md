@@ -449,6 +449,17 @@ screen by screen for the team.
   named owner) and shows in To review ("Submitted by", "Current owners"), the listings table and
   the listing's admin page, where the team can edit it. The confirmation email greets the first
   name. Email verification and the moderator's approval are unchanged.
+  **Blocked senders** (`lib/blocked-senders.ts`, table `blocked_senders`, shared with the contact
+  form's Spam and block): each card in To review has "Spam?" buttons that reject the request
+  with `decide({ block: 'address' | 'domain' })`. That adds the address or `@domain` (webmail
+  domains only by address), emails nobody, and also rejects, silently, the sender's other open
+  requests and unverified listings (`notify = false` on `rejectListing`, `decideChange`,
+  `decideClaim`, `decideMembership`). `blockedBy()` is checked on `/ecosystem/submit`, the claim
+  form, both email confirmations, `/ecosystem/manage`, `/join` (membership and newsletter) and
+  `/tech-agenda/suggest`: the visitor sees the usual answer, nothing is saved or sent. Event
+  registrations are not blocked. The list is under Admin > Ecosystem > Blocked senders (block,
+  unblock; logged as `block_sender`/`unblock_sender`). Migration 0065 blocks @thereisnomoat.fyi
+  and rejects its open listings and claims.
 - **Partners**: any listing can be a partner of La French Tech Bangkok, in a partner group
   (institutional, corporate, investors and VCs, coworkings and venues, hospitality, experts, schools
   and universities, community and media by default; the admin can add, rename, reorder and remove
@@ -685,7 +696,7 @@ screen by screen for the team.
 
 Private admin at `/admin` (behind Cloudflare Access). Its menu (`src/lib/admin-menu.ts`) is
 grouped: **Events** (all events, registrations, check-in), **Community** (members, contacts, tags
-and groups, messages), **Ecosystem** (to review, all listings, partners, renewals), **Website**
+and groups, messages), **Ecosystem** (to review, all listings, partners, renewals, blocked senders), **Website**
 (blog posts, PDFs and files, page texts with one tab per public page, board and speakers, guide
 pages), **Emails and social media** (email the community, social media posts, automatic emails),
 **Reports** (`/admin/reports/*`), **Settings** (general, membership, weekly summary, event covers, social links:

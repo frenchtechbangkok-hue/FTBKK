@@ -11,6 +11,7 @@ import { getDb } from '../../db';
 import { organisations } from '../../db/schema';
 import { clientIp, fieldErrors, formToObject } from '../../lib/forms';
 import { verifyTurnstile } from '../../lib/turnstile';
+import { blockedBy } from '../../lib/blocked-senders';
 import { rateLimit } from '../../lib/ratelimit';
 import {
   ORG_ARRAY_FIELDS,
@@ -48,7 +49,10 @@ if (isPost) {
       types: IMAGE_TYPES,
     });
     if (logo.error) errors.logo = logo.error;
-    if (parsed.success && !logo.error) {
+    // A blocked sender sees the usual answer, but nothing is saved or emailed.
+    if (parsed.success && !logo.error && (await blockedBy(parsed.data.ownerEmail))) {
+      done = parsed.data.ownerEmail;
+    } else if (parsed.success && !logo.error) {
       const d = parsed.data;
       const ownerName = fullName(d.ownerFirstName, d.ownerLastName);
       const slug = await uniqueSlug(slugify(d.name));

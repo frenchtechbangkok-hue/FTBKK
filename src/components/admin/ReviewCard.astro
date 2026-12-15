@@ -4,6 +4,7 @@ import Badge from '../Badge.astro';
 import Button from '../Button.astro';
 import type { ReviewItem } from '../../lib/moderation';
 import { MODERATION_TARGET_DAYS, ageDays } from '../../lib/lifecycle';
+import { canBlockDomain, domainOf } from '../../lib/blocked-senders';
 
 interface Props {
   item: ReviewItem;
@@ -15,6 +16,10 @@ interface Props {
 const { item: it, link = false, action } = Astro.props;
 const age = ageDays(it.at, new Date());
 const href = `/admin/ecosystem/${it.org.id}`;
+// "Spam" buttons: reject without emailing and block the sender's address or whole domain.
+const sender = it.emails[0] ?? '';
+const domains = new Set(it.emails.map(domainOf));
+const domain = domains.size === 1 && canBlockDomain(sender) ? domainOf(sender) : '';
 const hints: Record<ReviewItem['kind'], string> = {
   listing: 'To fix something first, edit the fields below and Save, then Approve.',
   change: 'Approve applies these values to the listing. You can still edit it afterwards.',
@@ -98,4 +103,24 @@ const hints: Record<ReviewItem['kind'], string> = {
       </Button>
     </form>
   </div>
+  {sender && (
+    <form
+      method="post"
+      action={action}
+      class="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-sm"
+    >
+      <input type="hidden" name="kind" value={it.kind} />
+      <input type="hidden" name="id" value={it.id} />
+      <input type="hidden" name="action" value="reject" />
+      <span class="text-muted">Spam? Reject without an email and block:</span>
+      <Button type="submit" name="block" value="address" size="sm" variant="ghost">
+        <span class="break-all">{it.emails.length > 1 ? 'these addresses' : sender}</span>
+      </Button>
+      {domain && (
+        <Button type="submit" name="block" value="domain" size="sm" variant="ghost">
+          everyone at @{domain}
+        </Button>
+      )}
+    </form>
+  )}
 </article>
