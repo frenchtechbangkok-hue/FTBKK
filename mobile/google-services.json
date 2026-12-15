@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "763369530294",
+    "project_id": "ft-bangkok-admin",
+    "storage_bucket": "ft-bangkok-admin.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:763369530294:android:6651a1d7a8bddc85d25717",
+        "android_client_info": {
+          "package_name": "com.frenchtechbangkok.admin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCPwokwdcmAx8XmIq_P6smpdylSSlbLPtc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

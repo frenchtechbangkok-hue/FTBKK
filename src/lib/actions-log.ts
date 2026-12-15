@@ -507,6 +507,10 @@ export function describeAction(row: LogRow, names: LogNames = emptyNames()): Des
         if (action === 'update') return P('Changed site settings');
         if (action === 'partner_groups') return P('Edited the partner groups');
         if (action === 'app-users') return P('Changed who can sign in to the mobile app');
+        if (action === 'alert-prefs')
+          return P(
+            `Changed ${str(a.email) ? `the alerts of ${str(a.email)}` : 'their alerts'}${str(a.from) === 'app' ? ' in the mobile app' : ''}`,
+          );
         if (action === 'app-sign-in')
           return P(`Signed in to the mobile app on ${str(a.device) || 'a phone'}`);
         if (action === 'app-sign-out')

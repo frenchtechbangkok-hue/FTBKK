@@ -59,6 +59,13 @@ const when = (d: Date | null) => (d ? `${formatDate(d)}, ${formatTime(d)}` : 'â€
       can also sign out one phone below, for a lost phone.
     </p>
     <p class="mt-2">
+      Which notifications each person gets is their own choice, in
+      <a class="underline" href="/admin/alerts">
+        Settings &gt; My alerts
+      </a>{' '}
+      or in the app's Settings.
+    </p>
+    <p class="mt-2">
       The app is in the repository's <code>mobile/</code> folder; <code>mobile/README.md</code>
       explains how to install it on an iPhone from Xcode or on Android from an APK, and how to
       publish it to the App Store and Google Play.
@@ -117,13 +124,7 @@ const when = (d: Date | null) => (d ? `${formatDate(d)}, ${formatTime(d)}` : 'â€
                     </span>
                   )}
                 </td>
-                <td class="text-sm">
-                  {d.pushToken
-                    ? [d.notifyWaiting && 'New to review', d.notifyEvents && 'Event today']
-                        .filter(Boolean)
-                        .join(', ') || 'All off'
-                    : 'Not allowed on the phone'}
-                </td>
+                <td class="text-sm">{d.pushToken ? 'Allowed' : 'Not allowed on the phone'}</td>
                 <td class="whitespace-nowrap">{when(d.lastSeenAt)}</td>
                 <td>
                   <form method="post">

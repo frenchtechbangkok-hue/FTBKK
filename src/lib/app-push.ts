@@ -1,16 +1,16 @@
 /**
  * Push notifications for the board's phone app, through Expo's push service (it forwards to
- * Apple and Google). Two kinds, each switchable per phone in the app's Settings:
+ * Apple and Google): the messages and the sending. Who gets which is each person's choice
+ * (lib/alerts.ts), and lib/alerts-send.ts decides when:
  * - "New to review": every 5 minutes (cron), one notification per phone that gathers what arrived
  *   since its last one: members to review, listing requests, contact messages;
- * - "Event today": at 09:00 Bangkok on the day of a published event, with its registrations.
+ * - "New blog post", "Event today", the Monday summary.
  * The optional secret EXPO_ACCESS_TOKEN is sent when set (Expo's "enhanced push security").
  */
 import { env } from 'cloudflare:workers';
-import { and, eq, gt, gte, isNotNull, isNull, lt } from 'drizzle-orm';
+import { and, eq, gte, isNotNull, lt } from 'drizzle-orm';
 import { getDb } from '../db';
-import { appDevices, events, members, submissions, type AppDevice } from '../db/schema';
-import { moderationQueue } from './cron-directory';
+import { appDevices, events } from '../db/schema';
 import { registrationCount } from './registrations';
 import { formatTime } from './format';
 
@@ -104,61 +104,30 @@ export async function sendPush(messages: PushMessage[]) {
   return { sent, gone: gone.length };
 }
 
-const pushDevices = (where: ReturnType<typeof and>) =>
-  getDb()
-    .select()
-    .from(appDevices)
-    .where(and(isNotNull(appDevices.pushToken), where));
+/** The phones that can get notifications (allowed on the phone). */
+export const pushDevices = () =>
+  getDb().select().from(appDevices).where(isNotNull(appDevices.pushToken));
 
-/** The cron's "New to review" job. */
-export async function pushNewToReview(now: Date) {
-  const db = getDb();
-  const devices = await pushDevices(eq(appDevices.notifyWaiting, true));
-  if (!devices.length) return 'no phones';
-  const since = new Date(
-    Math.min(...devices.map((d) => (d.notifiedUntil ?? d.createdAt).getTime())),
-  );
-  const [newMembers, messages, queue] = await Promise.all([
-    db
-      .select({ at: members.confirmedAt })
-      .from(members)
-      .where(
-        and(
-          eq(members.status, 'active'),
-          isNull(members.reviewedAt),
-          gt(members.confirmedAt, since),
-        ),
-      ),
-    db
-      .select({ at: submissions.createdAt })
-      .from(submissions)
-      .where(and(eq(submissions.status, 'new'), gt(submissions.createdAt, since))),
-    moderationQueue(),
-  ]);
-  const items: NewItems = {
-    members: newMembers.map((m) => m.at!).filter(Boolean),
-    messages: messages.map((m) => m.at),
-    listings: [
-      ...queue.pendingOrgs.map((o) => o.submittedAt ?? o.updatedAt),
-      ...queue.changes.map((c) => c.change.createdAt),
-      ...queue.pendingClaims.map((c) => c.claim.createdAt),
-      ...queue.applications.map((a) => a.app.createdAt),
-    ],
-  };
-  const out: PushMessage[] = [];
-  const notified: AppDevice[] = [];
-  for (const d of devices) {
-    const msg = waitingMessage(items, d.notifiedUntil ?? d.createdAt);
-    if (msg) {
-      out.push({ ...msg, to: d.pushToken! });
-      notified.push(d);
-    }
-  }
-  if (!out.length) return 'nothing new';
-  // Marked first: a slow or failing Expo never makes the same notification repeat every 5 minutes.
-  for (const d of notified)
-    await db.update(appDevices).set({ notifiedUntil: now }).where(eq(appDevices.id, d.id));
-  return sendPush(out);
+/** The "New blog post" notification for one phone, or null when no post went live for it. */
+export function postsMessage(
+  posts: { at: Date; title: string; id: number }[],
+  since: Date | null,
+): Omit<PushMessage, 'to'> | null {
+  const fresh = posts.filter((p) => !since || p.at > since);
+  if (!fresh.length) return null;
+  return fresh.length === 1
+    ? {
+        title: 'New blog post',
+        body: fresh[0]!.title,
+        data: { screen: 'post', id: fresh[0]!.id },
+        sound: 'default',
+      }
+    : {
+        title: 'New blog posts',
+        body: fresh.map((p) => p.title).join(' · '),
+        data: { screen: 'posts' },
+        sound: 'default',
+      };
 }
 
 /** Bangkok midnight to midnight around `now`. */
@@ -188,14 +157,16 @@ export function eventTodayMessage(e: {
   };
 }
 
-/** The daily job (09:00 Bangkok): one notification per event happening today. */
-export async function pushEventsToday(now: Date) {
+/** Today's published events (Bangkok), with their registrations. */
+export async function eventsToday(now: Date) {
   const day = bangkokDay(now);
   const today = await getDb()
     .select({
       id: events.id,
       title: events.title,
       startsAt: events.startsAt,
+      endsAt: events.endsAt,
+      venue: events.venue,
       capacity: events.capacity,
       noRegistration: events.noRegistration,
       noCheckIn: events.noCheckIn,
@@ -209,10 +180,13 @@ export async function pushEventsToday(now: Date) {
         lt(events.startsAt, day.to),
       ),
     );
-  if (!today.length) return 'no event today';
-  const devices = await pushDevices(eq(appDevices.notifyEvents, true));
+  return today;
+}
+
+/** Sends one notification to the phones of these people. */
+export async function pushTo(people: Set<string>, msg: Omit<PushMessage, 'to'>) {
+  if (!people.size) return 'nobody';
+  const devices = (await pushDevices()).filter((d) => people.has(d.email.toLowerCase()));
   if (!devices.length) return 'no phones';
-  return sendPush(
-    today.flatMap((e) => devices.map((d) => ({ ...eventTodayMessage(e), to: d.pushToken! }))),
-  );
+  return sendPush(devices.map((d) => ({ ...msg, to: d.pushToken! })));
 }

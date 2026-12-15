@@ -1015,3 +1015,19 @@ export const appLoginCodes = sqliteTable('app_login_codes', {
 });
 
 export type AppDevice = typeof appDevices.$inferSelect;
+
+/**
+ * Each admin's alert choices (Settings > My alerts, and the phone app's Settings): for each alert
+ * of lib/alerts.ts, by push on their phones and/or by email. One row per person (lowercase
+ * email), only once they changed something; without a row the defaults apply.
+ */
+export const alertPrefs = sqliteTable('alert_prefs', {
+  email: text('email').primaryKey(),
+  /** { newMember: { push: true, email: false }, … }; a missing alert or channel = its default. */
+  prefs: json<Record<string, { push?: boolean; email?: boolean }>>('prefs').notNull().default({}),
+  /** Up to when the gathered "New on the website" email already covered (lib/alerts-send.ts). */
+  emailedUntil: ts('emailed_until'),
+  updatedAt: updatedAt(),
+});
+
+export type AlertPrefsRow = typeof alertPrefs.$inferSelect;

@@ -17,6 +17,7 @@
     },
     "android": {
       "package": "com.frenchtechbangkok.admin",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"

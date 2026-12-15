@@ -14,7 +14,8 @@ import {
 import { sendEmail } from './email';
 import { formatEventDate } from './format';
 import { DAY_MS } from './lifecycle';
-import { adminNotifyEmails } from './orgs';
+import { alertEmails, pushPeople } from './alerts';
+import { pushTo } from './app-push';
 import { attendeeNotes } from './registrations';
 import { earlierAttendance, earlierFor } from './regulars';
 import { getSettings } from './settings';
@@ -172,7 +173,8 @@ export async function eveEmail(e: Event, now: Date, text?: EmailText | null) {
     checkin,
   });
   return {
-    to: await adminNotifyEmails(settings),
+    // The people who chose it by email (Settings > My alerts).
+    to: await alertEmails('eventTomorrow', settings),
     subject: w.subject,
     campaign: w.campaign,
     paragraphs: w.paragraphs,
@@ -224,6 +226,7 @@ export async function sendEventEveEmails(now: Date) {
         lt(events.startsAt, new Date(now.getTime() + 2 * DAY_MS)),
       ),
     );
+  const push = await pushPeople('eventTomorrow');
   let sent = 0;
   for (const e of soon.filter((e) => eveDue(e, now))) {
     // Mark first so two runs never both send; unmark when sending failed, for the next run.
@@ -234,14 +237,23 @@ export async function sendEventEveEmails(now: Date) {
       .bind(e.id)
       .all();
     if (!results.length) continue;
-    const res = await sendEmail(await eveEmail(e, now)).catch((err: unknown) => ({
-      ok: false,
-      error: String(err),
-    }));
+    const msg = await eveEmail(e, now);
+    const res = !msg.to.length
+      ? { ok: true }
+      : await sendEmail(msg).catch((err: unknown) => ({ ok: false, error: String(err) }));
     if (res.ok) {
       sent++;
+      const day = bangkokDay(e.startsAt) === bangkokDay(now) ? 'Today' : 'Tomorrow';
+      await pushTo(push, {
+        title: `${day}: ${e.title}`,
+        body: [formatEventDate(e.startsAt, e.endsAt), e.venue].filter(Boolean).join(', '),
+        data: { screen: 'event', id: e.id },
+        sound: 'default',
+      }).catch((err: unknown) => console.warn('[cron] event-tomorrow push', err));
     } else {
-      console.error(`[cron] team email for event ${e.id} not sent: ${res.error}`);
+      console.error(
+        `[cron] team email for event ${e.id} not sent: ${'error' in res ? res.error : ''}`,
+      );
       await env.DB.prepare('UPDATE events SET team_reminder_sent_at = NULL WHERE id = ?')
         .bind(e.id)
         .run();

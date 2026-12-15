@@ -20,11 +20,19 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
-    version: '26.12.17',
+    version: '26.12.18',
     date: '2026-12-15',
     title: 'The phone app installs without Expo Go',
     summary:
       'Board members get the phone app as its own app, built from Xcode on an iPhone or installed from a download link on Android, instead of opening it in the Expo Go app.',
+  },
+  {
+    version: '26.12.17',
+    date: '2026-12-15',
+    pr: 167,
+    title: 'Each admin chooses their alerts: push, email or both',
+    summary:
+      "In Settings > My alerts (and in the phone app's Settings) each admin picks, for every alert (new member, listing to validate, contact message, new blog post, weekly summary, event tomorrow, event today), a push notification on their phone, an email, both or none; nothing changes until someone changes their choices.",
   },
   {
     version: '26.12.16',
