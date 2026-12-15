@@ -9,3 +9,7 @@ dist/
 
 # Local Wix migration backups (guest lists, raw captures) kept on the team's machines, never committed.
 migration/
+
+# Local editor and Claude files
+*.swp
+.claude/
