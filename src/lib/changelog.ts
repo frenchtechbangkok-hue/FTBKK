@@ -22,6 +22,7 @@ export const RELEASES: Release[] = [
   {
     version: '26.12.18',
     date: '2026-12-15',
+    pr: 168,
     title: 'The phone app installs without Expo Go',
     summary:
       'Board members get the phone app as its own app, built from Xcode on an iPhone or installed from a download link on Android, instead of opening it in the Expo Go app.',
