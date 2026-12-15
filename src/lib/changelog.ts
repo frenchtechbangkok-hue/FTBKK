@@ -22,6 +22,7 @@ export const RELEASES: Release[] = [
   {
     version: '26.12.16',
     date: '2026-12-15',
+    pr: 166,
     title: 'A phone app for the board',
     summary:
       'Board members can now approve new members and ecosystem listings, check people in at events by scanning their ticket, publish draft posts and see the emails sent from an iPhone or Android app, with a notification when something new is waiting; Settings > Mobile app says who can sign in.',
