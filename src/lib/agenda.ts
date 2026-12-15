@@ -301,25 +301,30 @@ const plain = (s: string | null) =>
 
 const CURRENCY: Record<string, string> = { THB: '฿', SGD: 'S$', USD: 'US$', EUR: '€', MYR: 'RM' };
 
-/** "Free", "฿450" or "From S$290" from schema.org offers. */
+/**
+ * The price as the organiser shows it, in its own currency (never converted): "Free", "฿450", or
+ * the range of the ticket types "฿450 – ฿900" ("US$0 – US$929.58" when one ticket is free).
+ */
 export function priceFromOffers(offers: unknown): { price: string | null; isFree: boolean | null } {
   const list = [offers].flat().filter(isObj);
   const prices: { n: number; cur: string }[] = [];
   for (const o of list) {
-    const cur = str(o.priceCurrency) ?? '';
+    const cur = (str(o.priceCurrency) ?? '').toUpperCase();
     for (const v of [o.price, o.lowPrice, o.highPrice]) {
       const n = Number(str(v));
       if (str(v) !== null && !Number.isNaN(n)) prices.push({ n, cur });
     }
   }
   if (!prices.length) return { price: null, isFree: null };
-  const paid = prices.filter((p) => p.n > 0);
-  if (!paid.length) return { price: 'Free', isFree: true };
-  const low = paid.reduce((a, b) => (b.n < a.n ? b : a));
-  const sym = CURRENCY[low.cur.toUpperCase()] ?? (low.cur ? `${low.cur} ` : '');
-  const amount = `${sym}${low.n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
-  const hasFree = prices.some((p) => p.n === 0);
-  return { price: paid.length > 1 || hasFree ? `From ${amount}` : amount, isFree: false };
+  if (!prices.some((p) => p.n > 0)) return { price: 'Free', isFree: true };
+  // One currency: the one of the dearest ticket (a free ticket often comes without any).
+  const cur = prices.reduce((a, b) => (b.n > a.n ? b : a)).cur;
+  const same = prices.filter((p) => p.cur === cur || !p.cur);
+  const sym = CURRENCY[cur] ?? (cur ? `${cur} ` : '');
+  const money = (n: number) => `${sym}${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+  const low = Math.min(...same.map((p) => p.n));
+  const high = Math.max(...same.map((p) => p.n));
+  return { price: low === high ? money(low) : `${money(low)} – ${money(high)}`, isFree: false };
 }
 
 function eventFromLd(o: Obj, base: string): Candidate | null {
@@ -566,7 +571,7 @@ Today: ${today(now)}
 What counts as a tech event: ${lookFor}
 
 List every event on this page that starts today or later. For each one give:
-{"title", "url" (the event's own link from the page, absolute), "start" and "end" ("YYYY-MM-DDTHH:MM" local time at the venue, or "YYYY-MM-DD" when no time), "city", "country", "online" (true when it only happens online), "venue", "price" (as written, e.g. "Free", "THB 450"), "free" (true, false or null), "organiser", "tech" (true when it is a tech event as defined above), "topics" (0 to 3 of: ${TOPICS.join(', ')})}
+{"title", "url" (the event's own link from the page, absolute), "start" and "end" ("YYYY-MM-DDTHH:MM" local time at the venue, or "YYYY-MM-DD" when no time), "city", "country", "online" (true when it only happens online), "venue", "price" (exactly as written on the page, in its own currency, never converted, e.g. "Free", "฿450", "S$290"; several ticket types as a range from the cheapest to the dearest, e.g. "US$0 – US$929.58"), "free" (true, false or null), "organiser", "tech" (true when it is a tech event as defined above), "topics" (0 to 3 of: ${TOPICS.join(', ')})}
 
 Answer: {"events": [ ... ]} (at most 40 events, an empty list when there are none).
 
@@ -598,7 +603,7 @@ Already known: ${JSON.stringify({ title: known.title, start: known.start, venue:
 What counts as a tech event: ${lookFor}
 
 From the page, give:
-{"title", "start" and "end" ("YYYY-MM-DDTHH:MM" local time at the venue), "city", "country", "online", "venue", "address", "price" (as written; "Free" when free), "free" (true/false/null), "language", "organiser", "summary" (one or two plain sentences on what the event is, in English, no hype), "description" (the organiser's description, up to 15 lines, in English, plain text), "program" ([{"time": "HH:MM", "title"}], the agenda if the page has one), "lineup" (speakers, hosts or partners named on the page, "Name (Company)"), "topics" (0 to 3 of: ${TOPICS.join(', ')}), "big" (true for a large conference, summit, festival or expo, not a meetup), "tech" (true when it is a tech event as defined above)}
+{"title", "start" and "end" ("YYYY-MM-DDTHH:MM" local time at the venue), "city", "country", "online", "venue", "address", "price" (exactly as written on the page, in its own currency, never converted; "Free" when free; several ticket types as a range from the cheapest to the dearest, e.g. "฿450 – ฿900" or "US$0 – US$929.58"), "free" (true/false/null), "language", "organiser", "summary" (one or two plain sentences on what the event is, in English, no hype), "description" (the organiser's description, up to 15 lines, in English, plain text), "program" ([{"time": "HH:MM", "title"}], the agenda if the page has one), "lineup" (speakers, hosts or partners named on the page, "Name (Company)"), "topics" (0 to 3 of: ${TOPICS.join(', ')}), "big" (true for a large conference, summit, festival or expo, not a meetup), "tech" (true when it is a tech event as defined above)}
 
 Page content:
 ${page}`;

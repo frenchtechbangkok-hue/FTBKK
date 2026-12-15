@@ -137,7 +137,7 @@ describe('Tech agenda: reading pages', () => {
     expect(list[1]).toMatchObject({
       title: 'Fintech & Coffee',
       online: true,
-      price: 'From ฿450',
+      price: '฿450 – ฿900',
       isFree: false,
     });
   });
@@ -148,6 +148,19 @@ describe('Tech agenda: reading pages', () => {
       isFree: false,
     });
     expect(priceFromOffers(null)).toEqual({ price: null, isFree: null });
+    // Eventbrite: one AggregateOffer from a free ticket to the dearest one, in the page's currency.
+    expect(
+      priceFromOffers({
+        '@type': 'AggregateOffer',
+        lowPrice: '0',
+        highPrice: '929.58',
+        priceCurrency: 'USD',
+      }),
+    ).toEqual({ price: 'US$0 – US$929.58', isFree: false });
+    expect(priceFromOffers([{ price: 0 }, { price: 1500, priceCurrency: 'THB' }])).toEqual({
+      price: '฿0 – ฿1,500',
+      isFree: false,
+    });
   });
 
   it('reads calendar feeds', () => {

@@ -642,6 +642,9 @@ screen by screen for the team.
   two with unclear dates wait in To review. Rows the team already saved are not touched. A
   published event that has a picture link but no copy yet gets its picture copied to R2 by the
   cron, four per run, three tries each (`copyPictures` in `lib/agenda-run.ts`).
+- **Prices** are kept as the organiser shows them, in their own currency (never converted). Several
+  ticket types show as a range from the cheapest to the dearest (`฿450 – ฿900`, `US$0 – US$929.58`
+  when one ticket is free), from schema.org offers or the AI.
 
 ## Admin
 
