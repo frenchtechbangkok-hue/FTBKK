@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "FT Bangkok Admin",
-    "slug": "ftbkk-admin",
+    "slug": "ft-bangkok-app",
     "scheme": "ftbkk-admin",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -9,6 +9,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.frenchtechbangkok.admin",
+      "appleTeamId": "XX656J46PT",
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -19,7 +20,8 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
-      }
+      },
+      "permissions": ["android.permission.CAMERA"]
     },
     "plugins": [
       "expo-router",
@@ -52,7 +54,16 @@
       "typedRoutes": false
     },
     "extra": {
-      "siteUrl": "https://french-tech-bangkok.com"
-    }
+      "siteUrl": "https://french-tech-bangkok.com",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "48348a8f-1555-47dc-9a5d-a26a8cfd9321"
+      }
+    },
+    "owner": "ftbkks-team"
   }
 }

@@ -15,15 +15,57 @@ assets/           icon, Android adaptive icon, splash (replace with 1024 px artw
 
 Who can sign in is set on the website: Admin > Settings > **Mobile app**.
 
-## Try it on your phone (no store, no developer account)
+## Try it on your phone (no store)
 
-1. On a computer: `cd mobile && npm install && npx expo start`.
-2. On the phone: install **Expo Go** (App Store or Google Play) and scan the QR code shown in the
-   terminal (iPhone: with the Camera app).
-3. Sign in with an email listed in Settings > Mobile app; the code arrives by email.
+The app has its own native code (camera, notifications, secure storage), so it runs as a real
+build of its own, not in Expo Go.
 
-Expo Go runs everything except push notifications on iPhone (they need a real build, below). To
-try against a local website, set `EXPO_PUBLIC_SITE_URL` (or `extra.siteUrl` in `app.json`).
+### iPhone: build with Xcode (Mac only)
+
+Needs Xcode, CocoaPods (`brew install cocoapods`) and an Apple Developer account signed in to
+Xcode (Xcode > Settings > Accounts). Once: `sudo xcode-select -s /Applications/Xcode.app`.
+
+```sh
+cd mobile
+npm install                      # also applies patches/ (see below)
+npx expo prebuild -p ios --clean # generates ios/ (git-ignored) and runs pod install
+open ios/FTBangkokAdmin.xcworkspace
+```
+
+1. Always open the `.xcworkspace`, not the `.xcodeproj` (without the Pods project the build fails
+   with "module map file not found").
+2. Signing: the team comes from `ios.appleTeamId` in `app.json`; leave "Automatically manage
+   signing" on. If your Apple account is on another team, change it there and prebuild again.
+3. Pick your iPhone and press Run. A **Debug** build loads its JavaScript from your Mac: run
+   `npx expo start` (it starts in development-build mode) and keep the phone on the same Wi-Fi;
+   allow "find devices on your local network" on first launch. A **Release** build (Product >
+   Scheme > Edit Scheme > Run > Release) carries its JavaScript and runs without the Mac.
+4. The first time, trust the developer on the phone (Settings > General > VPN & Device
+   Management) and turn on Developer Mode (Settings > Privacy & Security).
+
+After `git pull`: run `npm install`; run `npx expo prebuild -p ios --clean` again when `app.json`
+or the native packages changed (it regenerates `ios/`); then reopen the workspace.
+
+`patches/expo-modules-jsi+58.0.24.patch` fixes one line of Expo's own code that Xcode 26
+(Swift 6.2) rejects ("sending 'slot' risks causing data races"). `npm install` applies it
+(`postinstall`: patch-package). Delete it once an Expo release builds without it: patch-package
+then says it no longer applies.
+
+### Android: install an APK (no Android Studio)
+
+```sh
+npm install -g eas-cli
+cd mobile && eas login
+eas build -p android --profile preview
+```
+
+The build runs on Expo's servers and ends with a link: open it on the Android phone, download the
+`.apk` and install it (allow installs from the browser when asked).
+
+### Then
+
+Sign in with an email listed in Settings > Mobile app; the code arrives by email. To try against a
+local website, set `EXPO_PUBLIC_SITE_URL` (or `extra.siteUrl` in `app.json`).
 `npx expo start --web` shows the screens in a browser (no camera or notifications there).
 
 ## Publish it (App Store and Google Play)

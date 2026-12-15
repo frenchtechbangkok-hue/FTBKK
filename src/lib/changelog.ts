@@ -20,6 +20,13 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
+    version: '26.12.17',
+    date: '2026-12-15',
+    title: 'The phone app installs without Expo Go',
+    summary:
+      'Board members get the phone app as its own app, built from Xcode on an iPhone or installed from a download link on Android, instead of opening it in the Expo Go app.',
+  },
+  {
     version: '26.12.16',
     date: '2026-12-15',
     pr: 166,
