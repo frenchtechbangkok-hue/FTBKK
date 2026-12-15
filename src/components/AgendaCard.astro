@@ -19,7 +19,16 @@ const cover = mediaUrl(e.imageKey);
 <Card href={`/tech-agenda/${e.slug}`}>
   <div class="relative aspect-[16/9] bg-surface">
     {cover ? (
-      <img src={cover} alt="" loading="lazy" class="size-full object-cover" />
+      <img
+        src={cover}
+        alt=""
+        loading="lazy"
+        class={
+          e.imageKind === 'logo'
+            ? 'size-full bg-paper object-contain p-8'
+            : 'size-full object-cover'
+        }
+      />
     ) : (
       <div class="flex size-full items-center justify-center bg-navy p-6 text-center font-display text-xl font-bold text-paper">
         {e.organiser ?? e.title}

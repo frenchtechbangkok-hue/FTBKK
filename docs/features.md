@@ -645,6 +645,34 @@ screen by screen for the team.
 - **Prices** are kept as the organiser shows them, in their own currency (never converted). Several
   ticket types show as a range from the cheapest to the dearest (`฿450 – ฿900`; a 0 next to paid prices is a
   "Get notified" option, not a ticket, so `lowPrice 0, highPrice 929.58` reads `Up to US$929.58`), from schema.org offers or the AI.
+- **Checking what was found** (26.12.22, migration 0063, `lib/agenda-check.ts` pure parts):
+  - _Organiser's own page._ When an event's link is a listing site (dev.events, 10times,
+    allevents, fintechnews…, `AGGREGATOR_HOSTS`), the site follows the listing's "official
+    website / register / tickets" links (and JSON-LD `url`/`sameAs`) to the organiser's page and
+    keeps it only when it names the same event (similar title, or the same date on the page). That
+    page becomes the event's link; the listing stays in `listing_url`, so the listing never makes a
+    second copy. Example: FOSSASIA Summit 2027 on dev.events → eventyay.com.
+  - _Prices_ come from the organiser's schema.org offers, then prices on lines that talk about
+    tickets, then the AI's price only if that price is written on the page; with none, the ticket
+    page linked from the event page is read once ("from ฿400 for students" → `฿400 – ฿8,000`).
+  - _Pictures_: the page's photo (og:image, twitter:image, JSON-LD), then its logo or icon (96px or
+    larger), then the listing's; up to 3 are tried, the bytes must be a real image.
+    `image_kind` = `logo` shows it whole on a light tile instead of cropped.
+  - _Double check_ (`verifyFacts`): the date, venue and price are looked for in the page text
+    itself (English and French months, ranges like "7-9 March"). When the date is not found or the
+    price disagrees, the fallback model reads the page a second time and must quote the line it
+    used; an answer whose quote is not on the page is ignored. The result is kept in `checks`
+    (`date`, `venue`, `price`, `link`: ok / unconfirmed / conflict). An event publishes by itself
+    only when date and link are ok, the price is not in conflict and the page does not say
+    "cancelled" or "postponed"; otherwise it waits in To review with a note.
+  - _Later updates_ (`recheckEvent`): published and to-review events the team never saved are read
+    again (`next_check_at`): every 14 days when more than 60 days away (7 when something is
+    missing), weekly within 60 days, every 2 days within 14, daily in the last 3 days, never after
+    the event. Missing fields are filled; date, venue and price change only when the page confirms
+    the new value (note "Updated from the event page on …"); a photo replaces a logo; "cancelled"
+    moves it back to To review. A page unchanged since the last read (`page_hash`) is skipped. Up
+    to 4 pages per cron run in all (new pages first). Saving an event in the admin stops its
+    re-reads.
 
 ## Admin
 

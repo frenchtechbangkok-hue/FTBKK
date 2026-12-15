@@ -799,6 +799,14 @@ date, venue, price, picture, program and lineup. The menu shows a red number whe
   picture, **Big conference** (shown at the top of the page) and On the site (Published, To
   review, Hidden). **Delete** removes it for good, but it can come back from its source: prefer
   Not relevant.
+- **Checks**: before an event goes live by itself, the site looks for its date, venue and price on
+  the organiser's own page. When the link was a listing site (dev.events, 10times…), it follows it
+  to the organiser's page and uses that link. Notes you may see: "Date differs: the listing says
+  …, the page says …", "Link is a listing site: the organiser's page was not found", "Price not
+  found as such on the page", "The page may say the event is cancelled or postponed". Events you never saved are read
+  again until they take place (weekly, then daily in the last days): new details fill in, and
+  changes show as "Updated from the event page on …". Once you save an event, it is never read
+  again.
 - **Sources**: **Add a source** (any page that lists events: Luma, Meetup, Eventbrite, dev.events,
   an organiser's events page, or a calendar feed `.ics`), with its region, Every day or Every
   Monday, and **Review first** or **Publish automatically**. It is read at once and the result

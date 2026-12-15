@@ -34,7 +34,13 @@ const map =
   <Section class="!pt-6">
     <div class="grid gap-10 lg:grid-cols-[1fr_22rem]">
       <div class="min-w-0">
-        {cover && <img src={cover} alt="" class="aspect-[16/9] w-full rounded-card object-cover" />}
+        {cover && (
+          <img
+            src={cover}
+            alt=""
+            class={`aspect-[16/9] w-full rounded-card ${e.imageKind === 'logo' ? 'border border-line bg-paper object-contain p-10' : 'object-cover'}`}
+          />
+        )}
         <div class={`flex flex-wrap gap-2 ${cover ? 'mt-6' : ''}`}>
           {e.city && <Badge tone="neutral">{e.city}</Badge>}
           {e.topics.map((t) => (
