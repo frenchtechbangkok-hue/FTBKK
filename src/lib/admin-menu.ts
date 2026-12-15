@@ -87,6 +87,7 @@ export const MENU: NavGroup[] = [
     label: 'Settings',
     links: [
       { href: '/admin/settings', label: 'General' },
+      { href: '/admin/alerts', label: 'My alerts' },
       { href: '/admin/settings?section=membership', label: 'Membership' },
       { href: '/admin/settings?section=weekly-summary', label: 'Weekly summary' },
       { href: '/admin/settings?section=event-covers', label: 'Event covers' },

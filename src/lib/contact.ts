@@ -9,7 +9,7 @@ import { verifyTurnstile } from './turnstile';
 import { rateLimit } from './ratelimit';
 import { sendEmail } from './email';
 import { renderTemplate } from './email-templates';
-import { adminNotifyEmails } from './orgs';
+import { alertEmails } from './alerts';
 import { CONTACT_TOPICS, blockedBy, topicLabel, type ContactTopic } from './messages';
 import type { Settings } from './settings';
 
@@ -86,14 +86,17 @@ export async function handleContactForm(
         body: `Arrived in Spam (sender ${blocked} is blocked)`,
         author: 'website',
       });
-  if (!blocked) {
+  // Only to the people who chose it by email (Settings > My alerts); the phone app's push comes
+  // with the 5-minute alerts (lib/alerts-send.ts).
+  const to = blocked ? [] : await alertEmails('message', settings);
+  if (!blocked && to.length) {
     const w = await renderTemplate('admin.contact-form', {
       name: data.name,
       topic: topicLabel(data.topic),
       message: data.message,
     });
     const res = await sendEmail({
-      to: await adminNotifyEmails(settings),
+      to,
       replyTo: data.email,
       subject: w.subject,
       campaign: w.campaign,

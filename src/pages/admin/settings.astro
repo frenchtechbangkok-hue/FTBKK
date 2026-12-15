@@ -231,7 +231,7 @@ const str = (k: string) => (values[k] === null || values[k] === undefined ? '' :
             rows={3}
             value={str('moderatorEmails')}
             error={errors.moderatorEmails}
-            hint="One email per line. They get every email meant for the team: contact form messages, directory requests and claims, the Monday weekly summary and the day-before email of each event. Empty = the contact email."
+            hint="One email per line. They can get the team emails: contact form messages, the Monday weekly summary, the day-before email of each event and the other alerts. Each person chooses which in Settings > My alerts (by default: messages, weekly summary and day-before email). Empty = the contact email."
           />
           <div class="flex flex-wrap items-center gap-3 text-sm">
             <Button type="submit" variant="secondary" size="sm" form="test-notify">

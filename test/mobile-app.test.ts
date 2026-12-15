@@ -76,9 +76,9 @@ describe('mobile app notifications', () => {
     const now = new Date('2026-12-15T05:00:00Z');
     const names = (due: { scheduled: boolean; push: boolean }) =>
       cronJobs(now, false, due).map(([n]) => n);
-    expect(names({ scheduled: false, push: true })).toEqual(['app-push']);
-    expect(names({ scheduled: true, push: false })).not.toContain('app-push');
-    expect(cronJobs(now, true).map(([n]) => n)).toContain('app-push-events');
+    expect(names({ scheduled: false, push: true })).toEqual(['alerts']);
+    expect(names({ scheduled: true, push: false })).not.toContain('alerts');
+    expect(cronJobs(now, true).map(([n]) => n)).toContain('event-today');
   });
 });
 

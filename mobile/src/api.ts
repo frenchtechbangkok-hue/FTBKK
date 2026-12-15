@@ -215,7 +215,20 @@ export interface Me {
     id: number;
     name: string;
     push: boolean;
-    notifyWaiting: boolean;
-    notifyEvents: boolean;
   };
+}
+
+/** One team alert and how this person gets it (the site's lib/alerts.ts). */
+export interface AlertChoice {
+  key: string;
+  label: string;
+  hint: string;
+  push: boolean;
+  email: boolean;
+}
+
+export interface Alerts {
+  alerts: AlertChoice[];
+  /** Notifications allowed on this phone. */
+  push: boolean;
 }

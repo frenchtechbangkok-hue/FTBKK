@@ -6,16 +6,16 @@ pages refresh within a minute) and recorded in History > Actions log.
 
 The menu has a group per kind of work, then the figures, the switches and the records:
 
-| Group                       | What is in it                                                                                                                                                                                 |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Events**                  | All events, Registrations, Check-in                                                                                                                                                           |
-| **Community**               | Members, Contacts, Tags and groups, Messages                                                                                                                                                  |
-| **Ecosystem**               | To review, All listings, Partners, Renewals                                                                                                                                                   |
-| **Website**                 | Blog posts, PDFs and files, Page texts (Home, About, Join, Tech Pulse, Thai page, code of conduct and privacy as tabs), Board and speakers, Guide pages                                       |
-| **Emails and social media** | Newsletters, Email the community, Social media posts (share and schedule events and posts), Automatic emails                                                                                  |
-| **Dashboards and insights** | Events and attendance, Membership, Website traffic, Newsletters, Emails, Cloudflare usage (tabs of the same screen, for the board)                                                            |
-| **Settings**                | General (site name, contact email, admin notifications, analytics), Membership (the sign-up switches), Event covers, Social links (the footer links to our pages), Email delivery, Mobile app |
-| **History**                 | Actions log (who did what in the admin), Change history (what changed in the website, version by version)                                                                                     |
+| Group                       | What is in it                                                                                                                                                                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Events**                  | All events, Registrations, Check-in                                                                                                                                                                                                   |
+| **Community**               | Members, Contacts, Tags and groups, Messages                                                                                                                                                                                          |
+| **Ecosystem**               | To review, All listings, Partners, Renewals                                                                                                                                                                                           |
+| **Website**                 | Blog posts, PDFs and files, Page texts (Home, About, Join, Tech Pulse, Thai page, code of conduct and privacy as tabs), Board and speakers, Guide pages                                                                               |
+| **Emails and social media** | Newsletters, Email the community, Social media posts (share and schedule events and posts), Automatic emails                                                                                                                          |
+| **Dashboards and insights** | Events and attendance, Membership, Website traffic, Newsletters, Emails, Cloudflare usage (tabs of the same screen, for the board)                                                                                                    |
+| **Settings**                | General (site name, contact email, admin notifications, analytics), My alerts (your push and email alerts), Membership (the sign-up switches), Event covers, Social links (the footer links to our pages), Email delivery, Mobile app |
+| **History**                 | Actions log (who did what in the admin), Change history (what changed in the website, version by version)                                                                                                                             |
 
 As a rule: what visitors read is under **Website**, what we post or send is under **Emails and
 social media**, switches and site-wide values are under **Settings**, and records to look things
@@ -797,18 +797,28 @@ tables.
   Tick several messages to move them at once; search covers every field and the team notes.
   **Add a note** records what was done (who answered, what was said, why it is spam) with your
   name and the time; "Save and mark answered" files the message in the same click. Every move
-  between folders is logged under the message too. New messages are emailed to the addresses in
-  Settings > General > Admin notifications (the contact email when empty); if that email fails, the message
-  gets a note saying why. Messages from the Join page carry its topics (Join the
+  between folders is logged under the message too. New messages are emailed to the people who
+  chose "Contact form message" by email in Settings > My alerts (by default the addresses in
+  Settings > General > Admin notifications, or the contact email when empty); if that email fails,
+  the message gets a note saying why. Messages from the Join page carry its topics (Join the
   WhatsApp group, Volunteer, Host an event, Partnership, Speak at an event…): for "Join the
   WhatsApp group", reply with the invite link (the link itself is in Settings and never shown
   on the site).
 - **Settings**, one screen per section, each with its own Save button:
-  - **General**: site name and description, contact email, **Admin notifications** (who gets the
-    team's emails: contact form messages, the weekly summary and the
-    day-before email of each event; **Send a test** emails them now and shows whether the email
-    service accepted it), the **Email the team the day before each event** switch (on by
-    default) and the analytics token.
+  - **General**: site name and description, contact email, **Admin notifications** (who can get
+    the team's emails: contact form messages, the weekly summary, the day-before email of each
+    event and the other alerts, each person choosing which in My alerts; **Send a test** emails
+    them now and shows whether the email service accepted it), the **Email the team the day before
+    each event** switch (on by default, for everyone) and the analytics token.
+  - **My alerts**: your own choice, for each team alert (new member, ecosystem listing to
+    validate, contact form message, blog post published, weekly summary, event tomorrow, event
+    today), of a **Push** notification on your phone (the board app), an **Email**, both or none.
+    Tick the boxes and **Save my alerts**. The phone app's Settings shows the same choices, so a
+    change in one shows in the other. Until you change anything you get what the team got before:
+    emails for messages, the weekly summary and the day-before email (if your address is in Admin
+    notifications), and push for new members, listings, messages and the event of the day.
+    New members, listings and posts by email come in one "New on the website" email at most every
+    5 minutes. Below, a table shows what everyone on the team gets.
   - **Weekly summary**: which parts the Monday email to the team shows, with a preview of this
     week's email (see Emails > Weekly summary).
   - **Membership**: the switches for individual sign-up on the Join page, company membership
@@ -940,15 +950,16 @@ and when:
   membership" invitation, the yearly reminder and the "membership paused" email.
 - **Community**: the newsletter confirmation (Email the community is written each time).
   **Privacy**: the "your data" link.
-- **Admin notifications** (to the team, at the addresses in Settings > General > Admin notifications): a
-  contact form message, the weekly summary and the day-before email of each event. Listings,
+- **Admin notifications** (to the team, as each person chose in Settings > My alerts; by default
+  the addresses in Settings > General > Admin notifications): a contact form message, the weekly
+  summary and the day-before email of each event. Listings,
   claims, listing changes and membership applications to review have no email of their own: they
   are at the top of the weekly summary.
 
 ### Event tomorrow (team)
 
 At 9:00 (Bangkok) the day before each published event with registration, the team gets one
-email at the Admin notifications addresses, once per event:
+email (everyone who chose "Event tomorrow" by email in Settings > My alerts), once per event:
 
 - a **reminder**: the event, its date, time and venue;
 - the **key figures**: how many are registered (with guests, and seats of the capacity), the
@@ -1109,9 +1120,10 @@ The board has a phone app for iPhone and Android with the essentials of the admi
   editing stay on the website.
 - **Emails**: what was sent in the last 30 days, scheduled newsletters, and each newsletter and
   community email with how many were delivered, opened and clicked.
-- **Notifications** (switch them in the app's Settings, the gear at the top): "New to review",
-  one notification gathering new members, listing requests and messages; and "Event today", at
-  9:00 on the day of an event, which opens the event's check-in.
+- **My alerts** (the app's Settings, the gear at the top): for each team alert a **Push** and an
+  **Email** switch, the same choices as Settings > My alerts on the website. Push "New to review"
+  gathers new members, listing requests and messages in one notification; "Event today", at 9:00
+  on the day of an event, opens the event's check-in; "New blog post" opens the post.
 
 **Who can use it**: Settings > **Mobile app**. Write the email addresses of the board members
 who may sign in, one per line, and Save. In the app they type their email and receive a 6-digit
