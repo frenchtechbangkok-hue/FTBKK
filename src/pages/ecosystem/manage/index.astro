@@ -10,6 +10,7 @@ import Turnstile from '../../../components/Turnstile.astro';
 import { clientIp, email } from '../../../lib/forms';
 import { rateLimit } from '../../../lib/ratelimit';
 import { verifyTurnstile } from '../../../lib/turnstile';
+import { blockedBy } from '../../../lib/blocked-senders';
 import { sendManageLinks } from '../../../lib/orgs';
 
 let sent = false;
@@ -26,7 +27,8 @@ if (Astro.request.method === 'POST') {
     // Same answer whether or not the email owns a listing; limits stay silent too.
     const okIp = await rateLimit(`manage-ip:${ip}`, 10, 3600);
     const okEmail = await rateLimit(`manage-email:${parsed.data.email}`, 3, 3600);
-    if (okIp && okEmail) await sendManageLinks(parsed.data.email);
+    if (okIp && okEmail && !(await blockedBy(parsed.data.email)))
+      await sendManageLinks(parsed.data.email);
     sent = true;
   }
 }

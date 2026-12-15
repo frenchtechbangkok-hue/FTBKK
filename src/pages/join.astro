@@ -20,6 +20,7 @@ import {
 import { MemberSignupSchema, requestMembership, signupInput } from '../lib/members';
 import { clientIp, fieldErrors, formToObject } from '../lib/forms';
 import { verifyTurnstile } from '../lib/turnstile';
+import { blockedBy } from '../lib/blocked-senders';
 import { rateLimit } from '../lib/ratelimit';
 
 // "Join the community", opened from the header button: membership, the WhatsApp group (members
@@ -67,7 +68,8 @@ if (isPost) {
         errors: { form: 'Too many sign-ups from here. Please try again later.' },
       };
     else {
-      await requestMembership(parsed.data);
+      // A blocked sender sees the usual answer, but nothing is saved or emailed.
+      if (!(await blockedBy(parsed.data.email))) await requestMembership(parsed.data);
       member = { values: {}, sent: true, errors: {} };
     }
   } else if (form.get('form') === 'newsletter') {
@@ -91,7 +93,7 @@ if (isPost) {
         errors: { form: 'Too many sign-ups from here. Please try again later.' },
       };
     else {
-      await sendNewsletterConfirmation(parsed.data);
+      if (!(await blockedBy(parsed.data.email))) await sendNewsletterConfirmation(parsed.data);
       news = { values: {}, sent: true, errors: {} };
     }
   } else contact = await handleContactForm(Astro.request, form, settings, 'Join the community');

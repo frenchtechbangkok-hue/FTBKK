@@ -226,7 +226,13 @@ async function sendOwnerWelcome(org: Organisation, to: string) {
   });
 }
 
-export async function decideChange(id: number, approve: boolean, reason: string, actor: string) {
+export async function decideChange(
+  id: number,
+  approve: boolean,
+  reason: string,
+  actor: string,
+  notify = true,
+) {
   const db = getDb();
   const [change] = await db
     .update(orgChanges)
@@ -257,6 +263,7 @@ export async function decideChange(id: number, approve: boolean, reason: string,
     before,
     approve ? change.changes : { reason },
   );
+  if (!notify) return;
   const w = await renderTemplate(
     approve ? 'directory.change-approved' : 'directory.change-rejected',
     { org: org.name, reason: reason || NO_REASON },
@@ -274,7 +281,13 @@ export async function decideChange(id: number, approve: boolean, reason: string,
   });
 }
 
-export async function decideClaim(id: number, approve: boolean, reason: string, actor: string) {
+export async function decideClaim(
+  id: number,
+  approve: boolean,
+  reason: string,
+  actor: string,
+  notify = true,
+) {
   const db = getDb();
   const [claim] = await db
     .update(claims)
@@ -319,6 +332,7 @@ export async function decideClaim(id: number, approve: boolean, reason: string, 
       email: claim.email,
       reason,
     });
+    if (!notify) return;
     const w = await renderTemplate('directory.claim-rejected', {
       org: org.name,
       reason: reason || NO_REASON,
@@ -338,6 +352,7 @@ export async function decideMembership(
   approve: boolean,
   reason: string,
   actor: string,
+  notify = true,
 ) {
   const db = getDb();
   const [app] = await db
@@ -363,6 +378,7 @@ export async function decideMembership(
   await audit(actor, approve ? 'member_approve' : 'member_reject', 'organisation', org.id, null, {
     reason: reason || undefined,
   });
+  if (!notify) return;
   const w = await renderTemplate(approve ? 'membership.approved' : 'membership.rejected', {
     org: org.name,
     reason: reason || NO_REASON,

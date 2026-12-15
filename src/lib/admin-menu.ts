@@ -51,6 +51,7 @@ export const MENU: NavGroup[] = [
       { href: '/admin/ecosystem?tab=all', label: 'All listings' },
       { href: '/admin/ecosystem?tab=partners', label: 'Partners' },
       { href: '/admin/ecosystem?tab=renewals', label: 'Renewals' },
+      { href: '/admin/ecosystem?tab=blocked', label: 'Blocked senders' },
     ],
   },
   {

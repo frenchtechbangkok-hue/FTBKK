@@ -3,6 +3,7 @@ import { and, count, desc, eq, sql } from 'drizzle-orm';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import Alert from '../../components/Alert.astro';
 import Badge from '../../components/Badge.astro';
+import BlockedSenders from '../../components/admin/BlockedSenders.astro';
 import Button from '../../components/Button.astro';
 import { getDb } from '../../db';
 import { blockedSenders, messageNotes, submissions } from '../../db/schema';
@@ -370,56 +371,9 @@ const moves = (
   </div>
 
   {folder === 'spam' && (
-    <section class="admin-panel mt-8" aria-labelledby="blocked-title">
-      <h2 id="blocked-title" class="text-lg">
-        Blocked senders
-      </h2>
-      <p class="mt-1 text-sm text-muted">
-        Messages from these addresses or domains still arrive here, in Spam, but nobody is emailed
-        about them.
-      </p>
-      <form method="post" class="mt-4 flex flex-wrap gap-2">
-        <input type="hidden" name="action" value="block" />
-        <label for="pattern" class="sr-only">
-          Address or domain to block
-        </label>
-        <input
-          id="pattern"
-          name="pattern"
-          required
-          placeholder="name@example.com or @example.com"
-          class="admin-input w-72"
-        />
-        <Button type="submit" size="sm" variant="secondary">
-          Block
-        </Button>
-      </form>
-      {blocked.length > 0 ? (
-        <ul class="mt-4 divide-y divide-line">
-          {blocked.map((b) => (
-            <li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-              <span class="break-all">
-                <strong>{b.pattern}</strong>
-                <span class="text-muted">
-                  {' '}
-                  · {formatDate(b.createdAt)}
-                  {b.createdBy ? ` by ${b.createdBy}` : ''}
-                </span>
-              </span>
-              <form method="post">
-                <input type="hidden" name="action" value="unblock" />
-                <input type="hidden" name="pattern" value={b.pattern} />
-                <Button type="submit" size="sm" variant="ghost">
-                  Unblock
-                </Button>
-              </form>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p class="mt-4 text-sm text-muted">Nobody is blocked.</p>
-      )}
-    </section>
+    <div class="mt-8">
+      <BlockedSenders blocked={blocked} />
+    </div>
   )}
 
   <script>

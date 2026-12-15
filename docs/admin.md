@@ -507,6 +507,18 @@ uses any more.
   company membership applications (the Member badge in the directory; people join as individual
   members on the Join page, see Members), oldest first. Aim to answer within 5 days (the badge turns red after).
   **Approve**, or write a short reason and **Reject**. The person gets an email either way.
+  For a bot or spam (like the directory-registration bot at @thereisnomoat.fyi), use the
+  **Spam?** buttons at the bottom of the card instead: block **the address** or **everyone at
+  @domain** (webmail domains like gmail.com can only be blocked address by address). The request
+  is rejected without any email, and the sender's other open requests, including listings still
+  waiting for their email confirmation, are rejected the same way.
+- **Blocked senders**: one list for the whole site (the same as Messages > Spam > Blocked
+  senders). A blocked address or domain still gets the usual "thank you" on the public forms, so
+  bots don't learn, but nothing is saved or emailed: Get listed, claims and their email
+  confirmations, manage links, Join, the newsletter and Tech agenda suggestions. Contact messages
+  still arrive, in Messages > Spam. Type an address (name@example.com) or a domain
+  (example.com or @example.com) and **Block**, or **Unblock** one. @thereisnomoat.fyi is blocked
+  from the start.
 - **All listings**: search and open any organisation to edit it, set badges (Sponsor, Board),
   change its owners or hide it. Hiding is better than deleting. The **Member** badge is not a
   checkbox: it shows by itself when **Company membership** is "Member" (and goes away when the
@@ -836,7 +848,8 @@ date, venue, price, picture, program and lineup. The menu shows a red number whe
   move. **Reply** opens your mail app with the message quoted; mark it answered afterwards.
   **Spam…** blocks the sender's address (or their whole company domain; webmail domains like
   gmail.com can only be blocked address by address). Later messages from a blocked sender land
-  in Spam silently, with no email to the team. Manage the list under Spam > Blocked senders.
+  in Spam silently, with no email to the team. Manage the list under Spam > Blocked senders (the
+  same list as Ecosystem > Blocked senders, which also keeps them out of the other public forms).
   Tick several messages to move them at once; search covers every field and the team notes.
   **Add a note** records what was done (who answered, what was said, why it is spam) with your
   name and the time; "Save and mark answered" files the message in the same click. Every move

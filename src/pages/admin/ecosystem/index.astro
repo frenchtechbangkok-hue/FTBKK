@@ -10,6 +10,13 @@ import Alert from '../../../components/Alert.astro';
 import { getDb } from '../../../db';
 import { organisations } from '../../../db/schema';
 import ReviewCard from '../../../components/admin/ReviewCard.astro';
+import BlockedSenders from '../../../components/admin/BlockedSenders.astro';
+import {
+  BlockPattern,
+  blockSender,
+  listBlockedSenders,
+  unblockSender,
+} from '../../../lib/blocked-senders';
 import { MODERATION_TARGET_DAYS, daysUntil } from '../../../lib/lifecycle';
 import {
   OrgNotesForm,
@@ -42,6 +49,7 @@ const tabs = [
   { key: 'all', label: 'All listings' },
   { key: 'partners', label: 'Partners' },
   { key: 'renewals', label: 'Renewals' },
+  { key: 'blocked', label: 'Blocked senders' },
 ] as const;
 // The history tab moved to History > Actions log.
 if (Astro.url.searchParams.get('tab') === 'log') return Astro.redirect('/admin/actions-log', 301);
@@ -103,6 +111,16 @@ if (Astro.request.method === 'POST') {
     const org = id.success ? await orgById(id.data) : null;
     if (!to.success || !org) error = 'Enter a valid email address to invite.';
     else await inviteToClaim(org, to.data, actor);
+  } else if (form.action === 'block' || form.action === 'unblock') {
+    const parsed = BlockPattern.safeParse(form.pattern ?? '');
+    if (!parsed.success) error = parsed.error.issues[0]?.message ?? 'Enter an address or a domain.';
+    else if (form.action === 'block') {
+      await blockSender(parsed.data, actor);
+      await audit(actor, 'block_sender', 'settings', null, null, { pattern: parsed.data });
+    } else {
+      await unblockSender(parsed.data);
+      await audit(actor, 'unblock_sender', 'settings', null, { pattern: parsed.data }, null);
+    }
   } else {
     const parsed = DecisionForm.safeParse(form);
     error = parsed.success
@@ -115,6 +133,7 @@ if (Astro.request.method === 'POST') {
 const db = getDb();
 const now = new Date();
 const items = tab === 'queue' ? await reviewItems() : [];
+const blocked = tab === 'blocked' ? await listBlockedSenders() : [];
 const queueCount = tab === 'queue' ? items.length : ((await menuCounts(now)).directory ?? 0);
 
 const status = Astro.url.searchParams.get('status') ?? '';
@@ -199,7 +218,9 @@ const statusTone = (s: string) =>
     <div class="grid gap-4">
       <p class="text-sm text-muted">
         Oldest first. Target: answer within {MODERATION_TARGET_DAYS} days. Every decision is emailed
-        to the person, with your reason when you reject.
+        to the person, with your reason when you reject. For a bot or spam, use the "Spam?" buttons:
+        the request is rejected without an email, the address or domain goes to the{' '}
+        <a href="?tab=blocked">blocked senders</a>, and their other open requests are rejected too.
       </p>
       {items.length === 0 && (
         <EmptyState
@@ -548,6 +569,8 @@ const statusTone = (s: string) =>
       </form>
     </div>
   )}
+
+  {tab === 'blocked' && <BlockedSenders blocked={blocked} />}
 
   {tab === 'renewals' && (
     <div class="admin-panel overflow-x-auto">
