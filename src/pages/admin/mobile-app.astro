@@ -1,0 +1,153 @@
+---
+import { desc } from 'drizzle-orm';
+import { z } from 'zod';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import Alert from '../../components/Alert.astro';
+import Button from '../../components/Button.astro';
+import FormField from '../../components/FormField.astro';
+import EmptyState from '../../components/admin/EmptyState.astro';
+import { getDb } from '../../db';
+import { appDevices } from '../../db/schema';
+import { getSettings, saveSettings } from '../../lib/settings';
+import { cleanAppUsers, isAppUser, signOutDevice } from '../../lib/app-auth';
+import { audit } from '../../lib/orgs';
+import { formatDate, formatTime } from '../../lib/format';
+
+// Settings > Mobile app: who may sign in to the board's phone app (mobile/), and the phones
+// signed in. The app signs in with an emailed code (lib/app-auth.ts), not Cloudflare Access.
+const actor = Astro.locals.adminEmail ?? 'admin';
+let error = '';
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = form.get('action');
+  if (action === 'users') {
+    const raw = z.string().max(5000).catch('').parse(form.get('users'));
+    const list = raw.split(/[\s,;]+/).filter(Boolean);
+    const users = cleanAppUsers(list);
+    const bad = list.filter((e) => !cleanAppUsers([e]).length);
+    if (bad.length) error = `Not an email address: ${bad.join(', ')}`;
+    else {
+      const before = (await getSettings()).appUsers;
+      await saveSettings({ appUsers: users });
+      await audit(actor, 'app-users', 'settings', null, { users: before }, { users });
+      return Astro.redirect('/admin/mobile-app?saved=1', 303);
+    }
+  } else if (action === 'sign-out') {
+    const id = z.coerce.number().int().catch(0).parse(form.get('id'));
+    await signOutDevice(id, actor);
+    return Astro.redirect('/admin/mobile-app?saved=done', 303);
+  }
+}
+
+const settings = await getSettings();
+const devices = await getDb()
+  .select()
+  .from(appDevices)
+  .orderBy(desc(appDevices.lastSeenAt))
+  .catch(() => []);
+const when = (d: Date | null) => (d ? `${formatDate(d)}, ${formatTime(d)}` : '–');
+---
+
+<AdminLayout
+  title="Mobile app"
+  intro="The board's phone app for iPhone and Android: what's waiting, members and listings to approve, events and check-in, posts and emails sent."
+>
+  <Fragment slot="help">
+    <p>
+      People listed below sign in to the app with their email: the app emails them a 6-digit code,
+      then remembers the phone. Taking someone off the list signs all their phones out at once. You
+      can also sign out one phone below, for a lost phone.
+    </p>
+    <p class="mt-2">
+      The app is in the repository's <code>mobile/</code> folder; <code>mobile/README.md</code>
+      explains how to try it with Expo Go and how to publish it to the App Store and Google Play.
+    </p>
+  </Fragment>
+  {error && (
+    <Alert tone="danger" class="mb-4">
+      {error}
+    </Alert>
+  )}
+  <form method="post" class="admin-panel grid gap-4">
+    <input type="hidden" name="action" value="users" />
+    <h2 class="text-lg">Who can sign in</h2>
+    <FormField
+      name="users"
+      label="Email addresses, one per line"
+      rows={6}
+      value={settings.appUsers.join('\n')}
+      hint="Board members only. Use the email they read on their phone: the sign-in code goes there."
+    />
+    <div>
+      <Button type="submit">Save</Button>
+    </div>
+  </form>
+
+  <section class="admin-panel mt-6" aria-labelledby="phones">
+    <h2 id="phones" class="text-lg">
+      Phones signed in
+    </h2>
+    {devices.length ? (
+      <div class="mt-3 overflow-x-auto">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Phone</th>
+              <th>Person</th>
+              <th>Notifications</th>
+              <th>Last used</th>
+              <th>
+                <span class="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {devices.map((d) => (
+              <tr>
+                <td>
+                  {d.name}
+                  <span class="block text-xs text-muted">since {formatDate(d.createdAt)}</span>
+                </td>
+                <td>
+                  {d.email}
+                  {!isAppUser(settings.appUsers, d.email) && (
+                    <span class="block text-xs text-danger">
+                      Not on the list: can't use the app
+                    </span>
+                  )}
+                </td>
+                <td class="text-sm">
+                  {d.pushToken
+                    ? [d.notifyWaiting && 'New to review', d.notifyEvents && 'Event today']
+                        .filter(Boolean)
+                        .join(', ') || 'All off'
+                    : 'Not allowed on the phone'}
+                </td>
+                <td class="whitespace-nowrap">{when(d.lastSeenAt)}</td>
+                <td>
+                  <form method="post">
+                    <input type="hidden" name="action" value="sign-out" />
+                    <input type="hidden" name="id" value={d.id} />
+                    <Button
+                      type="submit"
+                      variant="danger"
+                      size="sm"
+                      data-confirm={`Sign out ${d.name}?`}
+                    >
+                      Sign out
+                    </Button>
+                  </form>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ) : (
+      <EmptyState
+        text="No phone signed in yet"
+        hint="Add board members above, then they install the app and sign in with their email."
+      />
+    )}
+  </section>
+</AdminLayout>

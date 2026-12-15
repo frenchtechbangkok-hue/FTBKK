@@ -52,12 +52,17 @@ are no roles. The menu:
 | **Website**                 | Blog posts (event recaps drafted by AI), files, page texts, board and speakers, guide pages                                                                                        |
 | **Emails and social media** | Newsletters (block builder, scheduled, own figures), Email the community, scheduled social media posts on LinkedIn, Facebook and Instagram (how to connect them), automatic emails |
 | **Dashboards and insights** | Events and attendance, membership, website traffic (Cloudflare, plus visits from the site's emails), newsletters, emails sent (Resend and SES), Cloudflare usage                   |
-| **Settings**                | General, membership switches, weekly summary, event covers, social links, email delivery                                                                                           |
+| **Settings**                | General, membership switches, weekly summary, event covers, social links, email delivery, mobile app (who can sign in, phones)                                                     |
 | **History**                 | Actions log (who did what in the admin), Change history (each version of the site)                                                                                                 |
 
 Emails go through Resend or Amazon SES, chosen in Settings > Email delivery for each kind of email (automatic, bulk automatic such as event reminders and feedback requests, community, newsletters), where both services' keys,
 secrets and webhook addresses are also set up, with a do-not-email list for bounces and spam complaints. If the chosen service fails or is over its limit, the other one sends automatically.
 Reports open on the last 30 days, charted day by day (longer periods by week, month or year).
+
+**Mobile app** for the board (iPhone and Android, Expo, in `mobile/`): what is waiting, members and
+ecosystem listings to approve, events with QR check-in at the door, publishing draft posts, the
+emails and newsletters sent with their figures, and push notifications (new things to review,
+event of the day). Board members sign in with an emailed code; Settings > Mobile app lists who can.
 
 Full detail: [docs/features.md](docs/features.md) (every feature, with the files behind it) and
 [docs/admin.md](docs/admin.md) (how to use the admin).
@@ -131,6 +136,7 @@ migrations/       D1 migrations
 scripts/          deploy helper (upload:ci) and the old Wix links checker, with the Wix sitemap
 docs/             features, admin guide, deploy guide, plan, design tokens
 test/             unit tests
+mobile/           the board's phone app (Expo, iPhone and Android), see mobile/README.md
 ```
 
 ## Docs

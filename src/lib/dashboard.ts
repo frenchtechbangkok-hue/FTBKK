@@ -3,17 +3,19 @@
  * The pure helpers are tested in test/dashboard.test.ts; the loaders read D1. Website visits come
  * from Cloudflare through /api/admin/dashboard-traffic, loaded after the page opens.
  */
-import { and, desc, eq, gte, inArray, isNotNull } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { getDb } from '../db';
 import {
   events,
   members,
   organisations,
+  posts,
   registrations,
   socialPosts,
   submissions,
 } from '../db/schema';
-import { DAY_MS } from './lifecycle';
+import { DAY_MS, MODERATION_TARGET_DAYS, ageDays } from './lifecycle';
+import { moderationQueue } from './cron-directory';
 import { guestsLabel } from './registrations';
 import { TZ, lazyDateFormat } from './format';
 
@@ -164,6 +166,50 @@ export function waitingItems(c: WaitingCounts): WaitingItem[] {
     },
   ];
   return items.filter((i): i is WaitingItem => !!i);
+}
+
+/**
+ * The counts behind "Waiting for you" (the admin dashboard and the phone app's home), and the
+ * moderation queue itself for callers that list its items.
+ */
+export async function loadWaitingCounts(now: Date): Promise<WaitingCounts> {
+  const db = getDb();
+  const [queue, [drafts], [unread], [renewSoon], [unreviewed], socialFailed] = await Promise.all([
+    moderationQueue(),
+    db.select({ n: count() }).from(posts).where(eq(posts.status, 'draft')),
+    db.select({ n: count() }).from(submissions).where(eq(submissions.status, 'new')),
+    db
+      .select({ n: count() })
+      .from(organisations)
+      .where(
+        and(
+          inArray(organisations.status, ['published']),
+          sql`${organisations.renewalDueAt} < ${Math.floor(now.getTime() / 1000) + 30 * 86400}`,
+        ),
+      ),
+    db
+      .select({ n: count() })
+      .from(members)
+      .where(and(eq(members.status, 'active'), isNull(members.reviewedAt))),
+    failedSocialPosts(now),
+  ]);
+  const ages = [
+    ...queue.pendingOrgs.map((o) => o.submittedAt ?? o.updatedAt),
+    ...queue.changes.map((c) => c.change.createdAt),
+    ...queue.pendingClaims.map((c) => c.claim.createdAt),
+    ...queue.applications.map((a) => a.app.createdAt),
+  ].map((d) => ageDays(d, now));
+  const oldest = ages.length ? Math.max(...ages) : 0;
+  return {
+    directory: ages.length,
+    directoryOldest: oldest,
+    directoryLate: oldest > MODERATION_TARGET_DAYS,
+    messages: unread?.n ?? 0,
+    members: unreviewed?.n ?? 0,
+    socialFailed,
+    renewals: renewSoon?.n ?? 0,
+    drafts: drafts?.n ?? 0,
+  };
 }
 
 /** Registrations and new members over the last 7 days, the 7 before, and per day. */

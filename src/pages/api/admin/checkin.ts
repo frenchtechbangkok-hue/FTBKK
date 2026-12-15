@@ -1,8 +1,6 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
-import { and, eq, inArray } from 'drizzle-orm';
-import { getDb } from '../../../db';
-import { registrations } from '../../../db/schema';
+import { toggleCheckIn } from '../../../lib/checkin';
 
 // Admin only (guarded in middleware). Toggles one attendee's check-in from the check-in screen.
 export const POST: APIRoute = async ({ request }) => {
@@ -11,21 +9,7 @@ export const POST: APIRoute = async ({ request }) => {
     .safeParse(await request.json());
   if (!parsed.success) return Response.json({ error: 'Invalid input.' }, { status: 400 });
   const { id, eventId, undo } = parsed.data;
-  const [row] = await getDb()
-    .update(registrations)
-    .set(
-      undo
-        ? { status: 'registered', checkedInAt: null }
-        : { status: 'attended', checkedInAt: new Date() },
-    )
-    .where(
-      and(
-        eq(registrations.id, id),
-        eq(registrations.eventId, eventId),
-        inArray(registrations.status, undo ? ['attended'] : ['registered', 'waitlist']),
-      ),
-    )
-    .returning({ id: registrations.id, status: registrations.status });
+  const row = await toggleCheckIn(id, eventId, undo);
   if (!row) return Response.json({ error: 'Already done or not found.' }, { status: 409 });
   return Response.json(row);
 };

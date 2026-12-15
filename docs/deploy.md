@@ -315,6 +315,19 @@ share image, so the site must be reachable without the Access login: Access must
 - Settings > **Cloudflare Web Analytics token** (Dashboard > Analytics & Logs > Web Analytics >
   add the site), if you want visitor stats.
 
+## 8b. Mobile app for the board (optional)
+
+The board's phone app (`mobile/`, Expo) calls `/api/app/*` on the site. That path must stay
+**outside** Cloudflare Access (Access only covers `admin` and `api/admin`, section 4): the app has
+its own sign-in (an emailed code, then a token per phone). Nothing else is needed on Cloudflare:
+migration 0058 adds its tables and the 5-minute cron sends its notifications.
+
+1. Admin > Settings > **Mobile app**: add the board members' emails.
+2. Build and publish the app: `mobile/README.md` (Expo account, Apple Developer and Google Play
+   accounts, `eas build` and `eas submit`).
+3. Optional: if "enhanced push security" is turned on in the Expo project, add its access token
+   as the secret `EXPO_ACCESS_TOKEN` (Worker > Settings > Variables and Secrets).
+
 ## 9. Website traffic report (optional)
 
 Admin > Reports > Website traffic reads Cloudflare's analytics with an API token.

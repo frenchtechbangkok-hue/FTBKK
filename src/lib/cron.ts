@@ -31,6 +31,36 @@ export async function somethingDue(now: Date, db: D1Database = env.DB) {
 }
 
 /**
+ * Whether a phone with the app's "New to review" notifications on has something new since its
+ * last notification (lib/app-push.ts): one small query, like somethingDue. False before the app's
+ * tables exist (migration 0058).
+ */
+export async function appPushDue(db: D1Database = env.DB) {
+  try {
+    const row = await db
+      .prepare(
+        `SELECT EXISTS (SELECT 1 FROM app_devices d
+           WHERE d.push_token IS NOT NULL AND d.notify_waiting = 1 AND (
+             EXISTS (SELECT 1 FROM members WHERE status = 'active' AND reviewed_at IS NULL
+                     AND confirmed_at > d.notified_until)
+             OR EXISTS (SELECT 1 FROM submissions WHERE status = 'new' AND created_at > d.notified_until)
+             OR EXISTS (SELECT 1 FROM organisations WHERE status = 'pending'
+                        AND submitted_at > d.notified_until)
+             OR EXISTS (SELECT 1 FROM org_changes WHERE status = 'pending'
+                        AND created_at > d.notified_until)
+             OR EXISTS (SELECT 1 FROM claims WHERE status = 'pending' AND created_at > d.notified_until)
+             OR EXISTS (SELECT 1 FROM membership_applications WHERE status = 'pending'
+                        AND created_at > d.notified_until)
+           )) AS due`,
+      )
+      .first<{ due: number }>();
+    return !!row?.due;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Scheduled jobs. The cron fires every 5 minutes (wrangler.jsonc): newsletters and social media
  * posts and scheduled emails to an event's registrants go out at their time, the rest once a day at 09:00 Bangkok. Each job is isolated so one
  * failure doesn't stop the others. Returns whether a newsletter was sent (its web version and
@@ -39,9 +69,11 @@ export async function somethingDue(now: Date, db: D1Database = env.DB) {
 export async function runScheduled(_env: Env, now: Date): Promise<boolean> {
   const dailyRun = isDailyRun(now);
   // Most runs have nothing to do: one query decides, the jobs and their logs are skipped.
-  if (!dailyRun && !(await somethingDue(now))) return false;
+  const due = dailyRun || (await somethingDue(now));
+  const push = await appPushDue();
+  if (!due && !push) return false;
   const { cronJobs } = await import('./cron-jobs');
-  const jobs = cronJobs(now, dailyRun);
+  const jobs = cronJobs(now, dailyRun, { scheduled: due, push });
   let sentNewsletter = false;
   for (const [name, job] of jobs) {
     try {

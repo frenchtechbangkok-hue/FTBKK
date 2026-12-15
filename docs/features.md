@@ -614,7 +614,7 @@ and groups, messages), **Ecosystem** (to review, all listings, partners, renewal
 (blog posts, PDFs and files, page texts with one tab per public page, board and speakers, guide
 pages), **Emails and social media** (email the community, social media posts, automatic emails),
 **Reports** (`/admin/reports/*`), **Settings** (general, membership, weekly summary, event covers, social links:
-one `/admin/settings?section=` screen each, plus email delivery) and **History** (**Actions log**
+one `/admin/settings?section=` screen each, plus email delivery and mobile app) and **History** (**Actions log**
 at `/admin/actions-log`, **Change history** at `/admin/changes`). Red badges show what is waiting
 (members to review, unread messages, directory queue, failed social posts) and a search box at the
 top of the menu opens `/admin/search` (contacts, members, events, posts, listings by name). Every admin page uses the same header (`AdminLayout`: title, one-line `intro`, `actions` and `help`
@@ -761,6 +761,54 @@ in person, an admin sets "Subscribed" or "Not subscribed" with the date on their
 people never asked (Wix imports) have none. Contacts can be filtered on "Agreed to the newsletter"
 and the CSV has "Newsletter" and "Newsletter consent date" columns, to import into a newsletter
 tool. The site doesn't send newsletters itself.
+
+### Mobile app for the board
+
+A phone app for iPhone and Android (`mobile/`, Expo SDK 58 with expo-router) puts the day-to-day
+admin in the board's pocket. It talks to the site through `/api/app/*` (`src/lib/app-api.ts`,
+one route file `src/pages/api/app/[...path].ts`), which reuses the web admin's own logic, so both
+always agree:
+
+- **Home**: greeting, "Waiting for you" (the dashboard's counts, `loadWaitingCounts` in
+  `src/lib/dashboard.ts`; members and listings open their app screen, the rest the web page),
+  registrations and new members over 7 days against the 7 before, the next 3 events, latest
+  activity.
+- **To review**: Members (to review, or joined in the last 30 days) with "Looks good" (marks them
+  reviewed, `applyMemberAction`), "Mark all as reviewed" and Suspend with a reason; Ecosystem
+  listings (new listings, changes, claims, company memberships: `reviewItems`/`decide` from
+  `src/lib/moderation.ts`) with Approve, or Reject with a reason that is emailed.
+- **Events**: coming up (drafts too) and recent ones with their fill; an event shows registered,
+  checked in and waitlist (in people, guests included), a search by name, email, company or
+  ticket code, a tap to check someone in (tap again to undo) and **Scan a ticket**, which reads
+  the QR codes of the confirmation emails one after the other (`expo-camera`). Check-in goes
+  through `toggleCheckIn` (`src/lib/checkin.ts`), shared with the web check-in screen. Walk-ins
+  stay on the web check-in screen (linked).
+- **Blog**: drafts and published posts; a post reads as text with its cover, **Publish now**
+  (a future date becomes now) or **Unpublish** (`setPostStatus`, same audit entry as the web
+  editor). Writing and editing stay in the web admin.
+- **Emails**: all emails of the last 30 days (sent, delivered, opened, clicked), scheduled
+  newsletters, the last 10 newsletters and community emails with their figures.
+- **Settings**: who is signed in, the two notification switches, sign out.
+
+**Sign-in** (`src/lib/app-auth.ts`): Cloudflare Access can't sit in front of a native app, so the
+API is outside Access and has its own login. Settings > Mobile app (`/admin/mobile-app`) lists the
+emails that may sign in (`appUsers` setting). The app asks for the email, the site emails a
+6-digit code (10 minutes, 5 tries, rate-limited per email and per connection, the same answer for
+unknown emails), and the phone gets a random 256-bit token kept in the Keychain/Keystore
+(`expo-secure-store`). Only SHA-256 hashes of codes and tokens are stored (`app_login_codes`,
+`app_devices`, migration 0058). Every call checks the token and that the email is still on the
+list, so taking someone off the list or **Sign out** on a phone in Settings > Mobile app stops it
+at once. Sign-ins and sign-outs go to the Actions log. API answers are `private, no-store`; the
+sign-in, phone settings and check-in calls don't clear the edge cache, the others do.
+
+**Push notifications** (`src/lib/app-push.ts`) go through Expo's push service (it forwards to
+Apple and Google); the app sends its Expo push token once allowed. "New to review": the 5-minute
+cron sends each phone one notification gathering the new members to review, listing requests and
+contact messages that arrived since its last one (`appPushDue` in `src/lib/cron.ts` is one small
+query, so quiet runs stay cheap). "Event today": at 09:00 Bangkok, one per published event of the
+day with its registrations; tapping opens the event for check-in. Each phone switches both in the
+app's Settings. Tokens Expo reports as gone are dropped. The optional secret `EXPO_ACCESS_TOKEN`
+is sent when set. Publishing the app to the stores: `mobile/README.md`.
 
 ## Design
 

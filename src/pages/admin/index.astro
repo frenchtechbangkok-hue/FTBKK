@@ -1,16 +1,14 @@
 ---
-import { and, asc, count, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { asc, count, eq, gte } from 'drizzle-orm';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import Alert from '../../components/Alert.astro';
 import { emailProvider, usingTestSender } from '../../lib/email';
 import Badge from '../../components/Badge.astro';
 import Icon from '../../components/Icon.astro';
 import { getDb } from '../../db';
-import { events, members, organisations, posts, submissions } from '../../db/schema';
+import { events, members, organisations } from '../../db/schema';
 import { registrationCount } from '../../lib/registrations';
 import { loadContacts } from '../../lib/contacts';
-import { moderationQueue } from '../../lib/cron-directory';
-import { MODERATION_TARGET_DAYS, ageDays } from '../../lib/lifecycle';
 import { TZ, formatDate, formatTime } from '../../lib/format';
 import { planUsage } from '../../lib/email-metrics';
 import { RELEASES } from '../../lib/changelog';
@@ -18,9 +16,9 @@ import {
   adminFirstName,
   ago,
   daysUntil,
-  failedSocialPosts,
   greeting,
   loadActivity,
+  loadWaitingCounts,
   loadWeek,
   sparkPoints,
   waitingItems,
@@ -30,84 +28,37 @@ import {
 const db = getDb();
 const now = new Date();
 const testSender = await usingTestSender();
-const [
-  queue,
-  upcoming,
-  [drafts],
-  [unread],
-  [listed],
-  [renewSoon],
-  contacts,
-  [active],
-  [unreviewed],
-  socialFailed,
-  week,
-  activity,
-  usage,
-  name,
-] = await Promise.all([
-  moderationQueue(),
-  db
-    .select({
-      id: events.id,
-      title: events.title,
-      startsAt: events.startsAt,
-      endsAt: events.endsAt,
-      status: events.status,
-      capacity: events.capacity,
-      noCheckIn: events.noCheckIn,
-      registered: registrationCount(['registered', 'attended']),
-      waitlist: registrationCount(['waitlist']),
-    })
-    .from(events)
-    .where(gte(events.startsAt, new Date(now.getTime() - 86400_000)))
-    .orderBy(asc(events.startsAt))
-    .limit(5),
-  db.select({ n: count() }).from(posts).where(eq(posts.status, 'draft')),
-  db.select({ n: count() }).from(submissions).where(eq(submissions.status, 'new')),
-  db.select({ n: count() }).from(organisations).where(eq(organisations.status, 'published')),
-  db
-    .select({ n: count() })
-    .from(organisations)
-    .where(
-      and(
-        inArray(organisations.status, ['published']),
-        sql`${organisations.renewalDueAt} < ${Math.floor(now.getTime() / 1000) + 30 * 86400}`,
-      ),
-    ),
-  loadContacts(now),
-  db.select({ n: count() }).from(members).where(eq(members.status, 'active')),
-  db
-    .select({ n: count() })
-    .from(members)
-    .where(and(eq(members.status, 'active'), isNull(members.reviewedAt))),
-  failedSocialPosts(now),
-  loadWeek(now),
-  loadActivity(6),
-  // Before migration 0041 runs (a preview sharing the production database) there is no count.
-  emailProvider()
-    .then((p) => planUsage(p, now))
-    .catch(() => null),
-  adminFirstName(Astro.locals.adminEmail),
-]);
-
-const queueAges = [
-  ...queue.pendingOrgs.map((o) => o.submittedAt ?? o.updatedAt),
-  ...queue.changes.map((c) => c.change.createdAt),
-  ...queue.pendingClaims.map((c) => c.claim.createdAt),
-  ...queue.applications.map((a) => a.app.createdAt),
-].map((d) => ageDays(d, now));
-const oldest = queueAges.length ? Math.max(...queueAges) : 0;
-const waiting = waitingItems({
-  directory: queueAges.length,
-  directoryOldest: oldest,
-  directoryLate: oldest > MODERATION_TARGET_DAYS,
-  messages: unread!.n,
-  members: unreviewed!.n,
-  socialFailed,
-  renewals: renewSoon!.n,
-  drafts: drafts!.n,
-});
+const [upcoming, [listed], contacts, [active], counts, week, activity, usage, name] =
+  await Promise.all([
+    db
+      .select({
+        id: events.id,
+        title: events.title,
+        startsAt: events.startsAt,
+        endsAt: events.endsAt,
+        status: events.status,
+        capacity: events.capacity,
+        noCheckIn: events.noCheckIn,
+        registered: registrationCount(['registered', 'attended']),
+        waitlist: registrationCount(['waitlist']),
+      })
+      .from(events)
+      .where(gte(events.startsAt, new Date(now.getTime() - 86400_000)))
+      .orderBy(asc(events.startsAt))
+      .limit(5),
+    db.select({ n: count() }).from(organisations).where(eq(organisations.status, 'published')),
+    loadContacts(now),
+    db.select({ n: count() }).from(members).where(eq(members.status, 'active')),
+    loadWaitingCounts(now),
+    loadWeek(now),
+    loadActivity(6),
+    // Before migration 0041 runs (a preview sharing the production database) there is no count.
+    emailProvider()
+      .then((p) => planUsage(p, now))
+      .catch(() => null),
+    adminFirstName(Astro.locals.adminEmail),
+  ]);
+const waiting = waitingItems(counts);
 
 // Greeting and the line under it.
 const heading = name ? `${greeting(now)}, ${name}` : greeting(now);

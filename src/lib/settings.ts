@@ -80,6 +80,8 @@ export interface Settings {
   weeklySummaryOff: string[];
   /** Settings > General > Admin notifications: the day-before email to the team (lib/event-eve.ts). */
   teamEventReminder: boolean;
+  /** Settings > Mobile app: the emails that may sign in to the board's phone app (lowercase). */
+  appUsers: string[];
 }
 
 /** Fallbacks used when a key has never been saved (fresh database). Real copy is seeded by the import. */
@@ -128,6 +130,7 @@ export const defaultSettings: Settings = {
   cloudflarePlan: 'free',
   weeklySummaryOff: [],
   teamEventReminder: true,
+  appUsers: [],
 };
 
 export type Card = { title: string; text: string; link?: string };

@@ -10,17 +10,29 @@ import { runSocialPosts } from './social';
 import { runNewsletters } from './newsletters';
 import { runScheduledEventEmails } from './event-email-send';
 import { pruneMarkdownCache } from './markdown-cache';
+import { pushEventsToday, pushNewToReview } from './app-push';
 
 type Job = [string, () => Promise<unknown>];
 
-/** The jobs of a run: those due every 5 minutes, plus the daily ones at 09:00 Bangkok. */
-export function cronJobs(now: Date, dailyRun: boolean): Job[] {
-  const often: Job[] = [
-    ['social-posts', () => runSocialPosts(now)],
-    ['newsletters', () => runNewsletters(now)],
-    // Emails to an event's registrants scheduled from its "Email registrants" page or event form.
-    ['event-emails', () => runScheduledEventEmails(now)],
-  ];
+/**
+ * The jobs of a run: those due every 5 minutes (when something is scheduled), the phone app's
+ * "New to review" notifications (when something new arrived), plus the daily ones at 09:00
+ * Bangkok.
+ */
+export function cronJobs(
+  now: Date,
+  dailyRun: boolean,
+  due: { scheduled: boolean; push: boolean } = { scheduled: true, push: true },
+): Job[] {
+  const often: Job[] = due.scheduled
+    ? [
+        ['social-posts', () => runSocialPosts(now)],
+        ['newsletters', () => runNewsletters(now)],
+        // Emails to an event's registrants scheduled from its "Email registrants" page or event form.
+        ['event-emails', () => runScheduledEventEmails(now)],
+      ]
+    : [];
+  if (due.push) often.push(['app-push', () => pushNewToReview(now)]);
   const daily: Job[] = [
     ['event-reminders', () => sendEventReminders(now)],
     // The team's day-before email: key figures, notes and the check-in link (once per event).
@@ -37,6 +49,8 @@ export function cronJobs(now: Date, dailyRun: boolean): Job[] {
     ['backup', () => weeklyBackup(now)],
     // HTML of texts edited long ago (lib/markdown-cache.ts).
     ['markdown-cache', () => pruneMarkdownCache()],
+    // The phone app's "Event today" notification.
+    ['app-push-events', () => pushEventsToday(now)],
   ];
   return dailyRun ? [...often, ...daily] : often;
 }
