@@ -148,7 +148,7 @@ describe('Tech agenda: reading pages', () => {
       isFree: false,
     });
     expect(priceFromOffers(null)).toEqual({ price: null, isFree: null });
-    // Eventbrite: one AggregateOffer from a free ticket to the dearest one, in the page's currency.
+    // Eventbrite: the 0 of an AggregateOffer is its "Get notified" option, not a ticket.
     expect(
       priceFromOffers({
         '@type': 'AggregateOffer',
@@ -156,9 +156,9 @@ describe('Tech agenda: reading pages', () => {
         highPrice: '929.58',
         priceCurrency: 'USD',
       }),
-    ).toEqual({ price: 'US$0 – US$929.58', isFree: false });
+    ).toEqual({ price: 'Up to US$929.58', isFree: false });
     expect(priceFromOffers([{ price: 0 }, { price: 1500, priceCurrency: 'THB' }])).toEqual({
-      price: '฿0 – ฿1,500',
+      price: 'Up to ฿1,500',
       isFree: false,
     });
   });

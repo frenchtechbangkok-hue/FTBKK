@@ -20,6 +20,13 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
+    version: '26.12.21',
+    date: '2026-12-15',
+    title: 'Tech agenda: a "Get notified" option is not a free ticket',
+    summary:
+      'When an Eventbrite page lists a $0 "Get notified" option next to paid tickets, the Tech agenda now shows only the paid prices ("Up to US$929.58" or "฿450 – ฿900") instead of a range starting at 0.',
+  },
+  {
     version: '26.12.20',
     date: '2026-12-15',
     pr: 170,
