@@ -22,6 +22,7 @@ export const RELEASES: Release[] = [
   {
     version: '26.12.20',
     date: '2026-12-15',
+    pr: 170,
     title: 'Tech agenda filled: 76 events checked one by one',
     summary:
       'A one-time scouting run checked every upcoming event on its own page (date, venue, price, picture, speakers) and publishes 76 of them on the Tech agenda; two with unclear dates wait in review, and the pictures are copied over by the next runs.',
