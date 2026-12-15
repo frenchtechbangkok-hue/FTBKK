@@ -6,16 +6,16 @@ pages refresh within a minute) and recorded in History > Actions log.
 
 The menu has a group per kind of work, then the figures, the switches and the records:
 
-| Group                       | What is in it                                                                                                                                                                     |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Events**                  | All events, Registrations, Check-in                                                                                                                                               |
-| **Community**               | Members, Contacts, Tags and groups, Messages                                                                                                                                      |
-| **Ecosystem**               | To review, All listings, Partners, Renewals                                                                                                                                       |
-| **Website**                 | Blog posts, PDFs and files, Page texts (Home, About, Join, Tech Pulse, Thai page, code of conduct and privacy as tabs), Board and speakers, Guide pages                           |
-| **Emails and social media** | Newsletters, Email the community, Social media posts (share and schedule events and posts), Automatic emails                                                                      |
-| **Dashboards and insights** | Events and attendance, Membership, Website traffic, Newsletters, Emails, Cloudflare usage (tabs of the same screen, for the board)                                                |
-| **Settings**                | General (site name, contact email, admin notifications, analytics), Membership (the sign-up switches), Event covers, Social links (the footer links to our pages), Email delivery |
-| **History**                 | Actions log (who did what in the admin), Change history (what changed in the website, version by version)                                                                         |
+| Group                       | What is in it                                                                                                                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Events**                  | All events, Registrations, Check-in                                                                                                                                                           |
+| **Community**               | Members, Contacts, Tags and groups, Messages                                                                                                                                                  |
+| **Ecosystem**               | To review, All listings, Partners, Renewals                                                                                                                                                   |
+| **Website**                 | Blog posts, PDFs and files, Page texts (Home, About, Join, Tech Pulse, Thai page, code of conduct and privacy as tabs), Board and speakers, Guide pages                                       |
+| **Emails and social media** | Newsletters, Email the community, Social media posts (share and schedule events and posts), Automatic emails                                                                                  |
+| **Dashboards and insights** | Events and attendance, Membership, Website traffic, Newsletters, Emails, Cloudflare usage (tabs of the same screen, for the board)                                                            |
+| **Settings**                | General (site name, contact email, admin notifications, analytics), Membership (the sign-up switches), Event covers, Social links (the footer links to our pages), Email delivery, Mobile app |
+| **History**                 | Actions log (who did what in the admin), Change history (what changed in the website, version by version)                                                                                     |
 
 As a rule: what visitors read is under **Website**, what we post or send is under **Emails and
 social media**, switches and site-wide values are under **Settings**, and records to look things
@@ -1092,3 +1092,33 @@ or Amazon SES) and whether each one has its key, and is where both are set up.
   forms and the saved toast.
 - `POST /api/admin/upload` (multipart `file`, `kind=image|file`) returns `{ key, url }`.
   `POST /api/admin/preview` (`{ md }`) returns `{ html }`.
+
+## Mobile app (board members' phones)
+
+The board has a phone app for iPhone and Android with the essentials of the admin:
+
+- **Home**: what is waiting (members and listings to review, messages, drafts...), the last 7
+  days, the next events and the latest activity. Pull down to refresh.
+- **To review**: new **Members** ("Looks good" marks them as seen, or Suspend with a reason for
+  the team) and **Ecosystem listings** (new listings, changes, claims, company memberships:
+  Approve, or Reject with a reason that is emailed to the person).
+- **Events**: each event's registrations, with a tap to check someone in (tap again to undo),
+  a search, and **Scan a ticket** to read the QR codes at the door one after the other.
+  Walk-ins are added from the web check-in screen (the event links to it).
+- **Blog**: read a draft and **Publish now**, or take a published post back to draft. Writing and
+  editing stay on the website.
+- **Emails**: what was sent in the last 30 days, scheduled newsletters, and each newsletter and
+  community email with how many were delivered, opened and clicked.
+- **Notifications** (switch them in the app's Settings, the gear at the top): "New to review",
+  one notification gathering new members, listing requests and messages; and "Event today", at
+  9:00 on the day of an event, which opens the event's check-in.
+
+**Who can use it**: Settings > **Mobile app**. Write the email addresses of the board members
+who may sign in, one per line, and Save. In the app they type their email and receive a 6-digit
+code by email (valid 10 minutes). The same page lists every phone signed in, with its
+notifications and when it was last used: **Sign out** a lost phone there. Taking someone off the
+list signs all their phones out. Everything done in the app is in History > Actions log under
+the person's email, like the web admin.
+
+Everything else (creating events, writing posts, newsletters, contacts, settings) stays in the
+web admin; the app's Settings has a link to it.

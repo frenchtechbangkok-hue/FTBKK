@@ -6,3 +6,6 @@ migrations/meta
 migration
 worker-configuration.d.ts
 package-lock.json
+mobile/package-lock.json
+mobile/.expo
+mobile/node_modules

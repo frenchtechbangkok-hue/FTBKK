@@ -92,6 +92,7 @@ export const MENU: NavGroup[] = [
       { href: '/admin/settings?section=event-covers', label: 'Event covers' },
       { href: '/admin/settings?section=social-links', label: 'Social links' },
       { href: '/admin/email-delivery', label: 'Email delivery' },
+      { href: '/admin/mobile-app', label: 'Mobile app' },
     ],
   },
   {

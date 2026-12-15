@@ -506,6 +506,13 @@ export function describeAction(row: LogRow, names: LogNames = emptyNames()): Des
       case 'settings':
         if (action === 'update') return P('Changed site settings');
         if (action === 'partner_groups') return P('Edited the partner groups');
+        if (action === 'app-users') return P('Changed who can sign in to the mobile app');
+        if (action === 'app-sign-in')
+          return P(`Signed in to the mobile app on ${str(a.device) || 'a phone'}`);
+        if (action === 'app-sign-out')
+          return P(
+            `Signed out ${str(b.device) || 'a phone'}${str(b.email) ? ` (${str(b.email)})` : ''} from the mobile app`,
+          );
         if (action === 'email-provider') {
           const name = (v: unknown) =>
             str(v) === 'ses' ? 'Amazon SES' : str(v) === 'resend' ? 'Resend' : 'the same service';

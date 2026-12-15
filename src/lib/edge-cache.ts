@@ -95,14 +95,19 @@ export function publicPageHeaders(request: Request, res: Response) {
 
 /**
  * Requests that change what public pages show: anything but a read that didn't fail, except the
- * admin calls that only preview, count, check people in or write AI drafts (nothing public changes).
+ * admin calls that only preview, count, check people in or write AI drafts, and the phone app's
+ * sign-in, settings and check-in (nothing public changes).
  * The webhooks and one-click unsubscribe are answered before this check (src/worker.ts).
  */
 export function changesContent(request: Request, res: Response) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(request.method) || res.status >= 400) return false;
   const path = new URL(request.url).pathname;
-  return !/^\/api\/admin\/(?:[\w-]*preview|dashboard-traffic|post-views|checkin|walk-in|ai-recap)\b/.test(
-    path,
+  return !(
+    /^\/api\/admin\/(?:[\w-]*preview|dashboard-traffic|post-views|checkin|walk-in|ai-recap)\b/.test(
+      path,
+    ) ||
+    // The phone app's sign-in, phone settings and check-in change nothing public.
+    /^\/api\/app\/(?:sign-in|verify|sign-out|device|checkin)\b/.test(path)
   );
 }
 

@@ -978,3 +978,40 @@ export type CommunityEmail = typeof communityEmails.$inferSelect;
 export type EmailTemplateRow = typeof emailTemplates.$inferSelect;
 export type SocialPost = typeof socialPosts.$inferSelect;
 export type EmailSuppression = typeof emailSuppressions.$inferSelect;
+
+/**
+ * The board's phone app (mobile/, Settings > Mobile app): one row per signed-in phone. The app
+ * keeps a random token; only its SHA-256 is stored. Deleting the row signs the phone out.
+ */
+export const appDevices = sqliteTable(
+  'app_devices',
+  {
+    id: id(),
+    /** Who signed in (lowercase); must still be in Settings > Mobile app to use the app. */
+    email: text('email').notNull(),
+    /** What the phone calls itself ("Eric's iPhone"), to tell devices apart. */
+    name: text('name').notNull(),
+    tokenHash: text('token_hash').notNull(),
+    /** Expo push token ("ExponentPushToken[…]"), once the person allowed notifications. */
+    pushToken: text('push_token'),
+    /** Notifications this phone wants: new things waiting, and the morning of an event. */
+    notifyWaiting: integer('notify_waiting', { mode: 'boolean' }).notNull().default(true),
+    notifyEvents: integer('notify_events', { mode: 'boolean' }).notNull().default(true),
+    /** Up to when "new things waiting" were already notified. */
+    notifiedUntil: ts('notified_until'),
+    lastSeenAt: ts('last_seen_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('app_devices_token').on(t.tokenHash)],
+);
+
+/** The 6-digit sign-in code emailed to a board member (only its SHA-256), one per email. */
+export const appLoginCodes = sqliteTable('app_login_codes', {
+  email: text('email').primaryKey(),
+  codeHash: text('code_hash').notNull(),
+  expiresAt: ts('expires_at').notNull(),
+  /** Wrong codes typed; the code stops working after 5. */
+  attempts: integer('attempts').notNull().default(0),
+});
+
+export type AppDevice = typeof appDevices.$inferSelect;
