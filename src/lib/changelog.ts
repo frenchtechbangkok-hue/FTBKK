@@ -20,6 +20,13 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
+    version: '26.12.19',
+    date: '2026-12-15',
+    title: 'Tech agenda: tech events in the region, found every morning',
+    summary:
+      'A new Tech agenda page under Resources lists tech events run by others in Bangkok, Thailand, Singapore, ASEAN and France, read every morning from over a hundred sources with Workers AI; the team reviews them and manages the sources in Website > Tech agenda.',
+  },
+  {
     version: '26.12.18',
     date: '2026-12-15',
     pr: 168,

@@ -82,6 +82,10 @@ export interface Settings {
   teamEventReminder: boolean;
   /** Settings > Mobile app: the emails that may sign in to the board's phone app (lowercase). */
   appUsers: string[];
+  /** Tech agenda > Sources: what the AI counts as a tech event ('' = DEFAULT_LOOK_FOR in lib/agenda.ts). */
+  agendaLookFor: string;
+  /** Tech agenda > Sources: the regions kept (lib/agenda.ts REGIONS keys); empty = all. */
+  agendaRegions: string[];
 }
 
 /** Fallbacks used when a key has never been saved (fresh database). Real copy is seeded by the import. */
@@ -131,6 +135,8 @@ export const defaultSettings: Settings = {
   weeklySummaryOff: [],
   teamEventReminder: true,
   appUsers: [],
+  agendaLookFor: '',
+  agendaRegions: [],
 };
 
 export type Card = { title: string; text: string; link?: string };

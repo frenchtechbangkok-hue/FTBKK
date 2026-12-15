@@ -1,0 +1,148 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Section from '../../components/Section.astro';
+import PageHero from '../../components/PageHero.astro';
+import Button from '../../components/Button.astro';
+import Icon from '../../components/Icon.astro';
+import AgendaCard from '../../components/AgendaCard.astro';
+import { upcomingAgenda } from '../../lib/agenda-queries';
+import { REGIONS, TOPICS } from '../../lib/agenda';
+import { dateFormat } from '../../lib/format';
+
+// Filters are plain links (?where=…&topic=…&price=…), so each view is its own cached page.
+const params = Astro.url.searchParams;
+const where = REGIONS.find((r) => r.key === params.get('where'))?.key ?? null;
+const topic = TOPICS.find((t) => t === params.get('topic')) ?? null;
+const price = ['free', 'paid'].includes(params.get('price') ?? '') ? params.get('price') : null;
+const all = await upcomingAgenda();
+const list = all.filter(
+  (e) =>
+    (!where || e.region === where) &&
+    (!topic || e.topics.includes(topic)) &&
+    (!price || (price === 'free' ? e.isFree === true : e.isFree === false)),
+);
+const big = !where && !topic && !price ? list.filter((e) => e.big).slice(0, 3) : [];
+const month = dateFormat('en-GB', { timeZone: 'Asia/Bangkok', month: 'long', year: 'numeric' });
+const byMonth = Object.entries(
+  list.reduce<Record<string, typeof list>>((acc, e) => {
+    (acc[month.format(e.startsAt!)] ??= []).push(e);
+    return acc;
+  }, {}),
+);
+const link = (change: Record<string, string | null>) => {
+  const p = new URLSearchParams();
+  const next = { where, topic, price, ...change };
+  for (const [k, v] of Object.entries(next)) if (v) p.set(k, v);
+  const q = p.toString();
+  return q ? `/tech-agenda?${q}` : '/tech-agenda';
+};
+const filters = [
+  {
+    label: 'Where',
+    key: 'where',
+    current: where,
+    options: REGIONS.map((r) => ({ value: r.key, label: r.label })),
+  },
+  {
+    label: 'Topic',
+    key: 'topic',
+    current: topic,
+    options: TOPICS.map((t) => ({ value: t, label: t })),
+  },
+  {
+    label: 'Price',
+    key: 'price',
+    current: price,
+    options: [
+      { value: 'free', label: 'Free' },
+      { value: 'paid', label: 'Paid' },
+    ],
+  },
+];
+---
+
+<BaseLayout
+  title="Tech agenda"
+  description="Tech events in Bangkok, Thailand, Singapore, Southeast Asia and France, run by other organisers: conferences, meetups and workshops on AI, startups, fintech and more."
+>
+  <PageHero
+    eyebrow="Around the region"
+    title="Tech agenda"
+    intro="Tech events in Bangkok, Thailand, Singapore, across ASEAN and in France, run by other organisers. Updated every day."
+  >
+    <Button slot="actions" href="/tech-agenda/suggest" variant="light">
+      Suggest an event
+    </Button>
+  </PageHero>
+  <div class="border-b border-line bg-surface">
+    <p class="container-page flex flex-wrap items-center gap-x-2 gap-y-1 py-3 text-sm text-muted">
+      <Icon name="bulb" class="size-4 shrink-0 text-brand" />
+      These events are organised by others. Looking for La French Tech Bangkok's own events?
+      <a href="/events" class="font-semibold">
+        See our Events
+      </a>
+    </p>
+  </div>
+  <Section>
+    <div class="flex flex-col gap-3">
+      {filters.map((f) => (
+        <nav
+          aria-label={`Filter by ${f.label.toLowerCase()}`}
+          class="flex flex-wrap items-center gap-2"
+        >
+          <span class="w-16 text-sm font-semibold text-muted">{f.label}</span>
+          <a
+            href={link({ [f.key]: null })}
+            class="chip"
+            aria-current={!f.current ? 'true' : undefined}
+          >
+            All
+          </a>
+          {f.options.map((o) => (
+            <a
+              href={link({ [f.key]: o.value })}
+              class="chip"
+              aria-current={f.current === o.value ? 'true' : undefined}
+            >
+              {o.label}
+            </a>
+          ))}
+        </nav>
+      ))}
+    </div>
+
+    {big.length > 0 && (
+      <>
+        <h2 class="mt-14 mb-6 text-3xl leading-tight md:text-4xl">Big conferences coming up</h2>
+        <div class="grid gap-6 md:grid-cols-3">
+          {big.map((e) => (
+            <AgendaCard e={e} />
+          ))}
+        </div>
+      </>
+    )}
+
+    {byMonth.map(([m, events]) => (
+      <>
+        <h2 class="mt-14 mb-6 text-3xl leading-tight md:text-4xl">{m}</h2>
+        <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {events.map((e) => (
+            <AgendaCard e={e} />
+          ))}
+        </div>
+      </>
+    ))}
+    {list.length === 0 && (
+      <p class="mt-12 text-muted">
+        {all.length
+          ? 'No event matches these filters yet. Try another one.'
+          : 'The first events are on their way. Check back soon.'}
+      </p>
+    )}
+    <p class="mt-14 max-w-3xl text-sm text-muted">
+      Listed from public sources and checked by our team. Dates, prices and speakers can change:
+      always check the organiser's website before you go. Something wrong or missing?
+      <a href="/tech-agenda/suggest">Tell us</a>.
+    </p>
+  </Section>
+</BaseLayout>

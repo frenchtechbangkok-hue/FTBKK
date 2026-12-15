@@ -9,7 +9,11 @@ import { formatDate, formatTime } from './format';
 export type Area = 'events' | 'community' | 'ecosystem' | 'blog' | 'emails' | 'settings';
 
 export const AREAS: { key: Area; label: string; entities: string[] }[] = [
-  { key: 'events', label: 'Events', entities: ['event', 'registration'] },
+  {
+    key: 'events',
+    label: 'Events',
+    entities: ['event', 'registration', 'agenda_event', 'agenda_source'],
+  },
   {
     key: 'community',
     label: 'Community',
@@ -503,6 +507,36 @@ export function describeAction(row: LogRow, names: LogNames = emptyNames()): Des
         if (action === 'unsuppress')
           return P(`Removed ${str(b.email) || 'an address'} from the blocked email list`);
         break;
+      case 'agenda_event': {
+        const t = str(a.title) || str(b.title);
+        const ev: Part =
+          id != null && t ? link(t, `/admin/tech-agenda/${id}`) : t ? quoted(t) : 'an event';
+        const words: Record<string, string> = {
+          publish: 'Published',
+          reject: 'Marked as not relevant',
+          hide: 'Hid',
+          review: 'Sent back to review',
+          merge: 'Merged a duplicate of',
+          update: 'Edited',
+          delete: 'Deleted',
+        };
+        if (action === 'suggest')
+          return P(`Suggested an event for the Tech agenda: ${str(a.url) || 'a link'}`);
+        if (words[action]) return P(`${words[action]} `, ev, ' on the Tech agenda');
+        break;
+      }
+      case 'agenda_source': {
+        const n = str(a.name) || str(b.name) || 'a source';
+        if (action === 'add-source') return P(`Added ${n} as a Tech agenda source`);
+        if (action === 'source-check') return P(`Read the Tech agenda source ${n} now`);
+        if (action === 'source-pause') return P(`Paused the Tech agenda source ${n}`);
+        if (action === 'source-resume') return P(`Resumed the Tech agenda source ${n}`);
+        if (action === 'source-update') return P(`Edited the Tech agenda source ${n}`);
+        if (action === 'source-delete') return P(`Removed the Tech agenda source ${n}`);
+        if (action === 'check-all') return P('Asked to read every Tech agenda source again');
+        if (action === 'scouting') return P('Changed what the Tech agenda AI looks for');
+        break;
+      }
       case 'settings':
         if (action === 'update') return P('Changed site settings');
         if (action === 'partner_groups') return P('Edited the partner groups');

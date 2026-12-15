@@ -778,6 +778,41 @@ tables.
   the members at each event; on Website traffic, visits per day, week or month or the most viewed
   pages; on Emails, the emails per day, week or month or the table per email.
 
+## Tech agenda (Website > Tech agenda)
+
+The public **Tech agenda** page lists tech events run by other organisers (Bangkok, Thailand,
+Singapore, ASEAN, France, online). Nothing to type by hand: every morning at 09:00 the site reads
+each source and Workers AI picks out the tech events, then reads each new event's own page for the
+date, venue, price, picture, program and lineup. The menu shows a red number when events wait.
+
+- **To review**: each event with what was read, warnings (price or venue not found, "maybe the
+  same event as…") and buttons: **Publish**, **Edit first**, **Merge** (adds what this one knows to
+  the other and drops it), **Not relevant** (it never comes back). Tick "Also add … as a source"
+  to read that organiser's own page from now on. An event without a date can't be published until
+  you add one in Edit.
+- **Published**: upcoming, past, and hidden or not relevant events. **Hide** takes one off the
+  site; **Back to review** brings a hidden one back. Click a title to edit it. Saving an event
+  keeps your values: later checks no longer change it.
+- **Edit an event**: title, website, start and end (in the event's own time zone, shown at the
+  top), region, city, venue, address, price, free or paid, language, up to 3 topics, summary (on
+  the card), description, program (one line each, "09:00 Opening keynote"), lineup (one per line),
+  picture, **Big conference** (shown at the top of the page) and On the site (Published, To
+  review, Hidden). **Delete** removes it for good, but it can come back from its source: prefer
+  Not relevant.
+- **Sources**: **Add a source** (any page that lists events: Luma, Meetup, Eventbrite, dev.events,
+  an organiser's events page, or a calendar feed `.ics`), with its region, Every day or Every
+  Monday, and **Review first** or **Publish automatically**. It is read at once and the result
+  shows at the top. Each row: kind, last reading, events seen, **Read now**, **Edit** (and Remove),
+  **Pause**. A source that failed 3 times in a row shows in red with the error; "0 events seen"
+  often means the page is built by JavaScript: add its calendar feed or the organiser's own page.
+- **What the AI looks for**: what counts as a tech event (empty = the default shown in grey) and
+  the regions kept. **Suggested sources** lists organisers whose events keep coming from listing
+  sites: **Add as source**.
+- **Look for new events now** (top right) makes every source due again: they are read two by two,
+  every 5 minutes, and new events appear in To review as they come.
+- Visitors can **Suggest an event** on the public page: it shows in To review with "Suggested by
+  a visitor" (and their email if they gave one).
+
 ## Board and speakers, Messages, Website, Settings
 
 - **Board and speakers** (formerly People): board and institutional partners on the About page, with their job title and

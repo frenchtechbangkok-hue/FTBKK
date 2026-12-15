@@ -1,0 +1,155 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Section from '../../../components/Section.astro';
+import Badge from '../../../components/Badge.astro';
+import Button from '../../../components/Button.astro';
+import Icon from '../../../components/Icon.astro';
+import DateBlock from '../../../components/DateBlock.astro';
+import AgendaCard from '../../../components/AgendaCard.astro';
+import { agendaBySlug, moreAgenda } from '../../../lib/agenda-queries';
+import { agendaDate } from '../../../lib/agenda';
+import { formatDate, mediaUrl } from '../../../lib/format';
+
+const e = await agendaBySlug(Astro.params.slug!);
+if (!e) return Astro.rewrite('/404');
+const more = await moreAgenda(e);
+const cover = mediaUrl(e.imageKey);
+const place = [e.venue, e.address].filter(Boolean).join(', ');
+const map =
+  e.region !== 'online' && place
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`
+    : null;
+---
+
+<BaseLayout
+  title={e.title}
+  description={e.summary ?? `${e.title}: ${agendaDate(e)}${e.city ? `, ${e.city}` : ''}.`}
+  image={cover}
+>
+  <nav class="container-page pt-6 text-sm" aria-label="Breadcrumb">
+    <a href="/tech-agenda" class="no-underline">
+      ← Tech agenda
+    </a>
+  </nav>
+  <Section class="!pt-6">
+    <div class="grid gap-10 lg:grid-cols-[1fr_22rem]">
+      <div class="min-w-0">
+        {cover && <img src={cover} alt="" class="aspect-[16/9] w-full rounded-card object-cover" />}
+        <div class={`flex flex-wrap gap-2 ${cover ? 'mt-6' : ''}`}>
+          {e.city && <Badge tone="neutral">{e.city}</Badge>}
+          {e.topics.map((t) => (
+            <Badge tone="accent">{t}</Badge>
+          ))}
+          {e.big && <Badge tone="brand">Big conference</Badge>}
+        </div>
+        <h1 class="mt-3 text-4xl leading-tight md:text-5xl">{e.title}</h1>
+        {e.summary && <p class="mt-4 text-lg">{e.summary}</p>}
+        {e.description && e.description !== e.summary && (
+          <div class="mt-6 whitespace-pre-line text-ink">{e.description}</div>
+        )}
+        {e.program.length > 0 && (
+          <>
+            <h2 class="mt-10 mb-4 text-2xl">Program</h2>
+            <ol class="divide-y divide-line rounded-card border border-line">
+              {e.program.map((p) => (
+                <li class="flex gap-4 p-4">
+                  {p.time && (
+                    <span class="w-14 shrink-0 font-display font-bold text-brand">{p.time}</span>
+                  )}
+                  <span>{p.title}</span>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+        {e.lineup.length > 0 && (
+          <>
+            <h2 class="mt-10 mb-4 text-2xl">Lineup</h2>
+            <ul class="flex flex-wrap gap-2">
+              {e.lineup.map((s) => (
+                <li class="rounded-full border border-line px-4 py-1.5 text-sm font-semibold text-navy">
+                  {s}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+      <aside class="h-fit rounded-card border border-line bg-paper p-6 shadow-card lg:sticky lg:top-24">
+        <div class="flex items-center gap-4">
+          {e.startsAt && <DateBlock date={e.startsAt} />}
+          <p class="font-semibold text-navy">{agendaDate(e)}</p>
+        </div>
+        <ul class="mt-5 space-y-3 text-sm">
+          {(place || e.region === 'online') && (
+            <li class="flex gap-2">
+              <Icon
+                name={e.region === 'online' ? 'globe' : 'pin'}
+                class="size-5 shrink-0 text-brand"
+              />
+              <span>
+                {place || 'Online'}
+                {map && (
+                  <>
+                    {' · '}
+                    <a href={map} rel="noopener" target="_blank">
+                      Map
+                    </a>
+                  </>
+                )}
+              </span>
+            </li>
+          )}
+          {e.price && (
+            <li class="flex gap-2">
+              <Icon name="check" class="size-5 shrink-0 text-brand" />
+              <span>{e.price}</span>
+            </li>
+          )}
+          {e.language && (
+            <li class="flex gap-2">
+              <Icon name="globe" class="size-5 shrink-0 text-brand" />
+              <span>{e.language}</span>
+            </li>
+          )}
+          {e.organiser && (
+            <li class="flex gap-2">
+              <Icon name="building" class="size-5 shrink-0 text-brand" />
+              <span>Organised by {e.organiser}</span>
+            </li>
+          )}
+        </ul>
+        <Button href={e.url} class="mt-6 w-full" rel="noopener" target="_blank">
+          Go to the event website <Icon name="external" class="size-4" />
+        </Button>
+        {e.startsAt && (
+          <Button
+            href={`/tech-agenda/${e.slug}/calendar.ics`}
+            variant="secondary"
+            class="mt-3 w-full"
+          >
+            Add to my calendar
+          </Button>
+        )}
+        <p class="mt-4 text-xs text-muted">
+          Not organised by La French Tech Bangkok. Tickets and registration are on the organiser's
+          website. Checked on {formatDate(e.updatedAt)}.
+        </p>
+      </aside>
+    </div>
+  </Section>
+  {more.length > 0 && (
+    <Section tone="surface" eyebrow="Also coming up" title="More tech events">
+      <div class="grid gap-6 md:grid-cols-3">
+        {more.map((x) => (
+          <AgendaCard e={x} />
+        ))}
+      </div>
+      <p class="mt-8">
+        <a href="/tech-agenda" class="font-semibold">
+          See the whole Tech agenda
+        </a>
+      </p>
+    </Section>
+  )}
+</BaseLayout>

@@ -10,6 +10,7 @@ import { runSocialPosts } from './social';
 import { runNewsletters } from './newsletters';
 import { runScheduledEventEmails } from './event-email-send';
 import { pruneMarkdownCache } from './markdown-cache';
+import { runAgenda } from './agenda-run';
 import { alertEventsToday, pushWeeklySummary, runNewAlerts } from './alerts-send';
 
 type Job = [string, () => Promise<unknown>];
@@ -22,7 +23,7 @@ type Job = [string, () => Promise<unknown>];
 export function cronJobs(
   now: Date,
   dailyRun: boolean,
-  due: { scheduled: boolean; push: boolean } = { scheduled: true, push: true },
+  due: { scheduled: boolean; push: boolean; agenda?: boolean } = { scheduled: true, push: true },
 ): Job[] {
   const often: Job[] = due.scheduled
     ? [
@@ -33,6 +34,8 @@ export function cronJobs(
       ]
     : [];
   if (due.push) often.push(['alerts', () => runNewAlerts(now)]);
+  // Tech agenda: up to two sources and three event pages per run, until nothing is due.
+  if (due.agenda) often.push(['tech-agenda', () => runAgenda(now)]);
   const daily: Job[] = [
     ['event-reminders', () => sendEventReminders(now)],
     // The team's day-before email: key figures, notes and the check-in link (once per event).
