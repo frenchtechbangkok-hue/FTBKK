@@ -1013,6 +1013,7 @@ async function copyPictures() {
       imageUrl: agendaEvents.imageUrl,
       url: agendaEvents.url,
       imageAttempts: agendaEvents.imageAttempts,
+      imageKind: agendaEvents.imageKind,
     })
     .from(agendaEvents)
     .where(
@@ -1026,12 +1027,14 @@ async function copyPictures() {
     .limit(PICTURES_PER_RUN);
   let copied = 0;
   for (const row of rows) {
-    const stored = await storeImage([{ url: row.imageUrl!, kind: 'photo' }], row.id, row.url);
+    // A picture link loaded in bulk says whether it is a logo (image_kind), or else it is a photo.
+    const kind = row.imageKind === 'logo' ? 'logo' : 'photo';
+    const stored = await storeImage([{ url: row.imageUrl!, kind }], row.id, row.url);
     await db
       .update(agendaEvents)
       .set(
         stored
-          ? { imageKey: stored.key, imageKind: 'photo' }
+          ? { imageKey: stored.key, imageKind: kind }
           : { imageAttempts: row.imageAttempts + 1 },
       )
       .where(eq(agendaEvents.id, row.id));
