@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   count,
+  directoryItems,
   draftLine,
   heldLine,
   isMonday,
@@ -119,17 +120,19 @@ describe('weekly summary: the parts', () => {
     );
   });
 
-  it('shows the key figures, then the three groups with every part on', () => {
+  it('puts To do first, then This week with its key figures, then Coming up', () => {
     const lines = summaryLines(data, partsOn([]), now);
-    expect(lines.slice(0, 3)).toEqual([
-      '= 1 | new member',
-      '= 12 | new registrations',
-      '= 7 | things to do',
-    ]);
     expect(lines.filter((l) => l.startsWith('# '))).toEqual([
+      '# To do | 7 things',
       '# This week | Tue 17 Nov to Tue 24 Nov',
       '# Coming up | to Tue 1 Dec',
-      '# To do',
+    ]);
+    expect(lines[0]).toBe('# To do | 7 things');
+    const week = lines.indexOf('# This week | Tue 17 Nov to Tue 24 Nov');
+    expect(lines.slice(week + 1, week + 4)).toEqual([
+      '= 1 | new member',
+      '= 12 | new registrations',
+      '= 3 | messages received',
     ]);
     expect(lines).toContain('## New members: 1');
     expect(lines).toContain(
@@ -137,8 +140,75 @@ describe('weekly summary: the parts', () => {
     );
     expect(lines).toContain('## Event registrations: 12 new registrations');
     expect(lines).toContain('## Messages received: 3');
-    expect(lines).toContain('##! Members to review: 5');
     expect(lines).toContain('- Data centres\t(last edited 21 November 2026).');
+  });
+
+  it('links each to-do part to where the team acts on it', () => {
+    const lines = summaryLines(data, partsOn([]), now);
+    const i = lines.indexOf('##! Members to review: 5');
+    expect(i).toBeGreaterThan(0);
+    expect(lines[i + 1]).toMatch(/^> Open Members > To review \| https?:\/\/.+\/admin\/members$/);
+    expect(lines.some((l) => l.startsWith('> Open Blog posts | '))).toBe(true);
+  });
+
+  it('lists every listing, claim, change and application waiting, oldest first', () => {
+    const day = (n: number) => new Date(now.getTime() - n * 24 * 3600 * 1000);
+    const queue = {
+      pendingOrgs: [
+        {
+          name: 'Lotus Labs',
+          ownerName: 'Ploy Suwan',
+          ownerEmails: ['ploy@lotus.example'],
+          submittedAt: day(6),
+          updatedAt: day(6),
+        },
+      ],
+      pendingClaims: [
+        {
+          claim: {
+            name: 'Ann',
+            email: 'ann@acme.example',
+            role: 'CEO',
+            domainMatches: false,
+            createdAt: day(2),
+          },
+          org: { name: 'Acme' },
+        },
+      ],
+      changes: [
+        {
+          change: {
+            email: 'bo@siam.example',
+            changes: { name: 'X', pitch: 'Y' },
+            createdAt: day(1),
+          },
+          org: { name: 'Siam Robotics' },
+        },
+      ],
+      applications: [
+        {
+          app: { contactName: 'Lin', email: 'lin@kin.example', createdAt: day(0) },
+          org: { name: 'Kin' },
+        },
+      ],
+    } as unknown as SummaryData['queue'];
+    expect(directoryItems(queue, now)).toEqual([
+      [
+        'Lotus Labs',
+        ': new listing from Ploy Suwan (ploy@lotus.example), waiting 6 days, over the 5-day target.',
+      ],
+      [
+        'Acme',
+        ': claimed by Ann (ann@acme.example), CEO. The email domain does NOT match the website, check before approving; waiting 2 days.',
+      ],
+      ['Siam Robotics', ': bo@siam.example asks to change name, pitch, waiting 1 day.'],
+      ['Kin', ': company membership application from Lin (lin@kin.example), waiting since today.'],
+    ]);
+    const lines = summaryLines({ ...data, queue, ages: [6, 2, 1, 0] }, partsOn([]), now);
+    expect(lines[1]).toBe(
+      '##! Ecosystem listings to validate: 1 new listing, 1 claim, 1 owner change, 1 membership application',
+    );
+    expect(lines[0]).toBe('# To do | 11 things');
   });
 
   it('gathers the parts with nothing in one note per group', () => {
@@ -147,9 +217,16 @@ describe('weekly summary: the parts', () => {
       '~ Nothing this week: events held, blog posts published, newsletters sent, ecosystem listings added or published.',
     );
     expect(lines).toContain(
-      '~ All clear: failed social media posts, directory to review, listing renewals due this month.',
+      '~ All clear: ecosystem listings to validate, failed social media posts, listing renewals due this month.',
     );
     expect(lines.some((l) => l.includes('Events held:'))).toBe(false);
+  });
+
+  it('says all clear when nothing waits, and counts only the parts switched on', () => {
+    const quiet = { ...data, toReview: 0, unread: 0, drafts: [] } as SummaryData;
+    expect(summaryLines(quiet, partsOn([]), now)[0]).toBe('# To do | all clear');
+    expect(summaryLines(data, partsOn(['drafts']), now)[0]).toBe('# To do | 6 things');
+    expect(summaryCounts(data, partsOn(['members-to-review'])).todo).toBe('2 things to do');
   });
 
   it('leaves out the parts switched off, and a group with none left', () => {

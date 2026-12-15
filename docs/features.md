@@ -658,16 +658,24 @@ published/declined, membership approved/declined), the individual membership ema
 confirmation, welcome, member page link, the link sent on a repeat sign-up, the confirmation for
 a newcomer registering for an event, the claim invitation, the yearly reminder and the paused
 email), the newsletter
-confirmation, the "your data" link, and the notifications to the team (contact form message, new
-listing, claim, listing change and membership application to review, and the weekly summary:
+confirmation, the "your data" link, and the notifications to the team (contact form message and
+the weekly summary; new listings, claims, listing changes and company membership applications
+send no email of their own since 26.12.15: they wait in Ecosystem > To review and show at the top
+of the weekly summary, one line each. The weekly summary:
 `src/lib/weekly-summary.ts`, every Monday at 9:00 also on a quiet week, its own cron job so a
-failing directory step never holds it back. It has three groups: This week (new members, event
-registrations, events held, posts published, newsletters sent, messages, listings), Coming up
-(events, scheduled newsletters and social posts, and membership renewals of the next 7 days) and To do (members to
-review, messages to answer, failed social posts, drafts, directory queue, renewals). Settings > Weekly summary switches
+failing directory step never holds it back. It has three groups, calls to action first: To do
+(ecosystem listings to validate, each new listing, claim with its domain check, owner change and
+company membership application on its own line, oldest first, with its wait against the 5-day
+target, `directoryItems()`; members to review, messages to answer, failed social posts, listing
+renewals, drafts; each part followed by a link to its admin page, `TODO_LINKS`; the heading counts
+the things waiting among the parts switched on, or says "all clear"), This week (the key figure tiles:
+new members, new registrations, messages received; then new members, event registrations, events
+held, posts published, newsletters sent, messages, listings) and Coming up (events, scheduled
+newsletters and social posts, and membership renewals of the next 7 days). Settings > Weekly summary switches
 each part off (`weeklySummaryOff`), and shows a preview of the real email of the week; the parts fill `{summary}`, an
 `outline` placeholder: lines in the marks of `src/lib/email-outline.ts` (`# heading | subtitle`, `= figure | label` tiles,
-`## Label: figure`, `##!` for a to-do with something waiting, `- lead<TAB>rest` bullets, `~ note`) laid out as email HTML
+`## Label: figure`, `##!` for a to-do with something waiting, `- lead<TAB>rest` bullets, `~ note`, `> Label | https://…`
+link, only http and https) laid out as email HTML
 (key figure tiles, group headings, bold labels, bullet lists, empty parts gathered in one grey note per group), every value
 escaped, and as plain text for the text version; **Send me this week's summary** (Emails > Weekly summary) sends the real one to the signed-in admin only. No email per new member; and the day-before email of each event, `admin.event-tomorrow` in
 `src/lib/event-eve.ts`: daily job at 9:00 for published events with registration on tomorrow's
@@ -683,7 +691,7 @@ only, without marking it). Every team notification goes to the addresses in Sett
 contact email when empty); **Send a test** there sends one right away and shows Resend's answer.
 A contact form message whose email fails gets a note saying so in Messages.
 Lists built by the site (the weekly summary's `{summary}`) are placeholders (`{renewals}`)
-that must stay in the message (not only the subject or button), like a rejection `{reason}`, the contact form `{message}` or a claim's `{domain-check}`. Optional
+that must stay in the message (not only the subject or button), like a rejection `{reason}` or the contact form `{message}`. Optional
 parts of the welcome email are placeholders too: `{whatsapp}` (the WhatsApp sentence, empty
 without a link) and `{next-events}` ("Coming up next:" in bold, "We are hosting monthly events, check and register to the next one!", then the next events, empty when none); a
 placeholder left empty on its own line leaves no blank paragraph. "Email registrants" is written each time, so it is listed but not a

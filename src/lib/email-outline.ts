@@ -7,6 +7,7 @@
 //   ## Label: value         a part: bold label, then its figure ("##!" = needs the team's attention)
 //   - Lead<TAB>rest         a bullet, its lead in bold (the tab is optional)
 //   ~ text                  a muted note
+//   > Label | https://…     a link to where the team acts on it (only http and https)
 //   anything else           a plain paragraph
 
 const NAVY = '#160b47';
@@ -32,6 +33,7 @@ type Block =
   | { kind: 'part'; label: string; value: string; attention: boolean }
   | { kind: 'bullets'; items: { lead: string; rest: string }[] }
   | { kind: 'note'; text: string }
+  | { kind: 'link'; label: string; url: string }
   | { kind: 'text'; text: string };
 
 const pair = (s: string, sep: string): [string, string] => {
@@ -62,6 +64,8 @@ function blocks(lines: readonly string[]): Block[] {
       if (last?.kind === 'bullets') last.items.push(item);
       else out.push({ kind: 'bullets', items: [item] });
     } else if ((m = /^~\s+(.*)$/.exec(line))) out.push({ kind: 'note', text: m[1]! });
+    else if ((m = /^>\s+(.*)\s\|\s+(https?:\/\/\S+)$/.exec(line)))
+      out.push({ kind: 'link', label: m[1]!.trim(), url: m[2]! });
     else out.push({ kind: 'text', text: line });
   }
   return out;
@@ -110,6 +114,8 @@ function blockHtml(b: Block): string {
         .join('')}</ul>`;
     case 'note':
       return `<p style="margin:14px 0 4px;padding:8px 12px;background:${SURFACE};border-left:3px solid ${LINE};border-radius:4px;font-size:14px;color:${MUTED}">${esc(b.text)}</p>`;
+    case 'link':
+      return `<p style="margin:0 0 10px;font-size:14px"><a href="${esc(b.url)}" style="color:${BRAND};font-weight:700;text-decoration:underline">${esc(b.label)} &rarr;</a></p>`;
     case 'text':
       return `<p style="margin:0 0 12px">${esc(b.text)}</p>`;
   }
@@ -125,6 +131,8 @@ function blockText(b: Block): string {
       return b.value ? `${b.label}: ${b.value}` : b.label;
     case 'bullets':
       return b.items.map((it) => `- ${joined(it.lead, it.rest)}`).join('\n');
+    case 'link':
+      return `${b.label}: ${b.url}`;
     case 'note':
     case 'text':
       return b.text;

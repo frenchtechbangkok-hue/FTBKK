@@ -408,42 +408,6 @@ describe('directory, team and admin emails', () => {
       paragraphs: ['Hello {name}\n\nBye'],
       buttonLabel: '',
     });
-    expect(d('admin.listing-to-review', { org, email: 'a@acme.com' })).toEqual({
-      subject: 'New directory listing to review: Acme',
-      paragraphs: [
-        'Acme asked to be listed in the ecosystem directory and verified a@acme.com.',
-        'Target: answer within 5 days.',
-      ],
-      buttonLabel: 'Review in the admin',
-    });
-    expect(
-      d('admin.claim-to-review', {
-        name: 'Ann',
-        role: 'no role given',
-        email: 'a@acme.com',
-        org,
-        'domain-check': 'The email domain matches the website.',
-      }),
-    ).toEqual({
-      subject: 'Listing claim to review: Acme',
-      paragraphs: [
-        'Ann (no role given) verified a@acme.com and asks to manage Acme.',
-        'The email domain matches the website.',
-      ],
-      buttonLabel: 'Review in the admin',
-    });
-    expect(
-      d('admin.change-to-review', { email: 'a@acme.com', fields: 'name, pitch', org }),
-    ).toEqual({
-      subject: 'Listing change to review: Acme',
-      paragraphs: ['a@acme.com asked to change name, pitch on Acme.'],
-      buttonLabel: 'Review in the admin',
-    });
-    expect(d('admin.membership-application', { org, motivation: 'We hire.' })).toEqual({
-      subject: 'Membership application: Acme',
-      paragraphs: ['Acme applied for the free French Tech Bangkok membership.', 'We hire.'],
-      buttonLabel: 'Review in the admin',
-    });
     const w = d('admin.directory-digest', {
       week: 'Mon 17 Nov to Sun 23 Nov',
       members: '1 new member',
@@ -452,9 +416,9 @@ describe('directory, team and admin emails', () => {
       summary: ['TO DO', 'Members to review: 3.'],
     });
     expect(w).toEqual({
-      subject: 'Weekly summary: 1 new member, no new registration, 3 things to do',
+      subject: 'Weekly summary: 3 things to do, 1 new member, no new registration',
       paragraphs: [
-        'Here is the week on the website (Mon 17 Nov to Sun 23 Nov): what happened, what is coming up and what is waiting for the team.',
+        'Here is the week on the website (Mon 17 Nov to Sun 23 Nov): first what is waiting for you, then what happened and what is coming up.',
         'TO DO',
         'Members to review: 3.',
       ],
@@ -472,15 +436,6 @@ describe('directory, team and admin emails', () => {
       }).success,
     ).toBe(false);
     expect(EMAIL_TEMPLATES['directory.claim-rejected'].required).toEqual(['reason']);
-    const claim = EMAIL_TEMPLATES['admin.claim-to-review'];
-    expect(claim.required).toEqual(['domain-check']);
-    expect(
-      templateSchema(claim).safeParse({
-        subject: 'S',
-        body: '{name} asks to manage {org}.',
-        buttonLabel: 'Go',
-      }).success,
-    ).toBe(false);
   });
 });
 
@@ -595,11 +550,12 @@ describe('list placeholders', () => {
 
   it('use the sample items in the admin preview', () => {
     const m = sampleEmail(def, defaultText(def));
-    expect(m.paragraphs[1]).toBe('2 new members · 14 new registrations · 9 things to do');
-    expect(m.paragraphs[2]).toBe('THIS WEEK (MON 17 NOV TO SUN 23 NOV)');
+    expect(m.paragraphs[1]).toBe('TO DO (9 THINGS)');
+    expect(m.paragraphs[2]).toBe('Ecosystem listings to validate: 1 new listing, 1 claim');
     expect(m.paragraphs).toContain(
-      '- Lotus Labs, 30 November 2026 (unclaimed, invite someone to claim it).',
+      'Review them in Ecosystem > To review: https://french-tech-bangkok.com/admin/ecosystem',
     );
+    expect(m.paragraphs).toContain('2 new members · 14 new registrations · 3 messages received');
   });
 
   it('lay out a report with headings, figure tiles, bold labels and lists', () => {
@@ -609,8 +565,23 @@ describe('list placeholders', () => {
     expect(r.bodyHtml).toContain(
       '<li style="margin:0 0 6px"><strong>Camille Martin</strong> <span',
     );
+    expect(r.bodyHtml).toContain(
+      '<a href="https://french-tech-bangkok.com/admin/ecosystem" style="color:#d6223d;font-weight:700;text-decoration:underline">Review them in Ecosystem &gt; To review &rarr;</a>',
+    );
+    expect(r.bodyHtml.indexOf('>To do <span')).toBeLessThan(r.bodyHtml.indexOf('>This week <span'));
     expect(r.bodyHtml).not.toContain('ftbkkraw');
     expect(r.bodyHtml).not.toMatch(/<p[^>]*><table/);
+  });
+
+  it('only link to web addresses', () => {
+    const r = applyTemplate(
+      def,
+      { subject: 'S', body: '{summary}', buttonLabel: 'Go' },
+      { summary: ['> Open | javascript:alert(1)', '> Go "x" | https://site.test/a?b=1&c=2'] },
+    );
+    expect(r.bodyHtml).not.toContain('href="javascript');
+    expect(r.bodyHtml).toContain('href="https://site.test/a?b=1&amp;c=2"');
+    expect(r.bodyHtml).toContain('Go &quot;x&quot; &rarr;');
   });
 
   it('escape the names in a report', () => {

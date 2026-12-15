@@ -8,10 +8,7 @@ import Button from '../../components/Button.astro';
 import { getDb } from '../../db';
 import { organisations } from '../../db/schema';
 import { consumeToken } from '../../lib/tokens';
-import { CATEGORIES } from '../../lib/directory';
-import { audit, adminNotifyEmails, orgById, siteUrl } from '../../lib/orgs';
-import { sendEmail } from '../../lib/email';
-import { renderTemplate } from '../../lib/email-templates';
+import { audit, orgById } from '../../lib/orgs';
 
 // Email verification for a new listing request. GET shows a button so link scanners can't verify.
 const token = Astro.url.searchParams.get('token');
@@ -35,21 +32,6 @@ if (Astro.request.method === 'POST') {
       { status: 'unverified' },
       { status: 'pending' },
     );
-    const w = await renderTemplate('admin.listing-to-review', { org: org.name, email: row.email });
-    await sendEmail({
-      to: await adminNotifyEmails(),
-      subject: w.subject,
-      campaign: w.campaign,
-      paragraphs: w.paragraphs,
-      bodyHtml: w.bodyHtml,
-      details: [
-        ['Owner', `${org.ownerName ?? '-'} (${row.email})`],
-        ['Category', CATEGORIES[org.category]?.label ?? org.category],
-        ['Website', org.website ?? '-'],
-        ['Pitch', org.pitch ?? '-'],
-      ],
-      action: { label: w.buttonLabel, url: siteUrl('/admin/ecosystem') },
-    });
     state = 'ok';
     orgName = org.name;
   }

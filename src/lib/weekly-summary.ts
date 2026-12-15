@@ -29,22 +29,61 @@ import { bullet } from './email-outline';
 
 /**
  * The weekly summary to the team (Settings > General > Admin notifications), every Monday at
- * 9:00 Bangkok, also on a quiet week: what happened in the last 7 days, what is coming up in the
- * next 7, and what waits for the team. Settings > Weekly summary switches each part on or off;
+ * 9:00 Bangkok, also on a quiet week: first what waits for the team (each item with a link to
+ * where to act on it), then what happened in the last 7 days and what is coming up in the next 7.
+ * It is the only email the team gets about listings, claims, owner changes and company membership
+ * applications waiting in Ecosystem > To review. Settings > Weekly summary switches each part on or off;
  * Emails > Weekly summary edits the words around it.
  */
 
 export const SUMMARY_KEY = 'admin.directory-digest';
 
+/** The groups, in the order they show: the calls to action first. */
 export const SUMMARY_GROUPS = {
+  todo: 'To do',
   week: 'This week',
   next: 'Coming up',
-  todo: 'To do',
 } as const;
 type Group = keyof typeof SUMMARY_GROUPS;
 
 /** The parts of the summary, in the order they show. Every part is on until switched off. */
 export const SUMMARY_PARTS = [
+  {
+    key: 'directory',
+    group: 'todo',
+    label: 'Ecosystem listings to validate',
+    hint: 'Every new listing, claim, owner change and company membership application waiting in Ecosystem > To review, oldest first, with how long it has waited.',
+  },
+  {
+    key: 'members-to-review',
+    group: 'todo',
+    label: 'Members to review',
+    hint: 'How many are still in Members > To review.',
+  },
+  {
+    key: 'unread-messages',
+    group: 'todo',
+    label: 'Messages to answer',
+    hint: 'Messages still in New.',
+  },
+  {
+    key: 'social-failed',
+    group: 'todo',
+    label: 'Failed social media posts',
+    hint: 'Posts of the last 14 days that could not be published.',
+  },
+  {
+    key: 'renewals',
+    group: 'todo',
+    label: 'Listing renewals due this month',
+    hint: 'Including the unclaimed ones.',
+  },
+  {
+    key: 'drafts',
+    group: 'todo',
+    label: 'Blog posts in draft',
+    hint: 'Most recently edited first.',
+  },
   {
     key: 'new-members',
     group: 'week',
@@ -104,42 +143,6 @@ export const SUMMARY_PARTS = [
     group: 'next',
     label: 'Membership renewals',
     hint: 'Members whose yearly membership is due in the next 7 days.',
-  },
-  {
-    key: 'members-to-review',
-    group: 'todo',
-    label: 'Members to review',
-    hint: 'How many are still in Members > To review.',
-  },
-  {
-    key: 'unread-messages',
-    group: 'todo',
-    label: 'Messages to answer',
-    hint: 'Messages still in New.',
-  },
-  {
-    key: 'social-failed',
-    group: 'todo',
-    label: 'Failed social media posts',
-    hint: 'Posts of the last 14 days that could not be published.',
-  },
-  {
-    key: 'drafts',
-    group: 'todo',
-    label: 'Blog posts in draft',
-    hint: 'Most recently edited first.',
-  },
-  {
-    key: 'directory',
-    group: 'todo',
-    label: 'Directory to review',
-    hint: "Listings, owner changes, claims and applications waiting, with the oldest one's age.",
-  },
-  {
-    key: 'renewals',
-    group: 'todo',
-    label: 'Listing renewals due this month',
-    hint: 'Including the unclaimed ones.',
   },
 ] as const satisfies readonly { key: string; group: Group; label: string; hint: string }[];
 export type SummaryPart = (typeof SUMMARY_PARTS)[number]['key'];
@@ -439,6 +442,61 @@ export interface Part {
   items: Item[];
 }
 
+/** Where the team acts on each to-do part: the link under it. */
+export const TODO_LINKS: Partial<Record<SummaryPart, [label: string, path: string]>> = {
+  directory: ['Review them in Ecosystem > To review', '/admin/ecosystem'],
+  'members-to-review': ['Open Members > To review', '/admin/members'],
+  'unread-messages': ['Open Messages', '/admin/submissions'],
+  'social-failed': ['Open Social media', '/admin/social'],
+  renewals: ['Open Ecosystem > Renewals', '/admin/ecosystem?tab=renewals'],
+  drafts: ['Open Blog posts', '/admin/posts'],
+};
+
+/** One line per item waiting in Ecosystem > To review, oldest first. */
+export function directoryItems(q: SummaryData['queue'], now: Date) {
+  const wait = (d: Date) => {
+    const k = ageDays(d, now);
+    const late =
+      k > MODERATION_TARGET_DAYS ? `, over the ${MODERATION_TARGET_DAYS}-day target` : '';
+    return k < 1 ? 'waiting since today' : `waiting ${count(k, 'day')}${late}`;
+  };
+  const who = (name: string | null | undefined, email: string) =>
+    name ? `${name} (${email})` : email;
+  const items: { at: Date; item: Item }[] = [
+    ...q.pendingOrgs.map((o) => {
+      const at = o.submittedAt ?? o.updatedAt;
+      const by = o.ownerEmails?.[0] ? ` from ${who(o.ownerName, o.ownerEmails[0])}` : '';
+      return { at, item: [o.name, `: new listing${by}, ${wait(at)}.`] as Item };
+    }),
+    ...q.pendingClaims.map(({ claim, org }) => ({
+      at: claim.createdAt,
+      item: [
+        org.name,
+        `: claimed by ${who(claim.name, claim.email)}${claim.role ? `, ${claim.role}` : ''}. ${
+          claim.domainMatches
+            ? 'The email domain matches the website'
+            : 'The email domain does NOT match the website, check before approving'
+        }; ${wait(claim.createdAt)}.`,
+      ] as Item,
+    })),
+    ...q.changes.map(({ change, org }) => ({
+      at: change.createdAt,
+      item: [
+        org.name,
+        `: ${change.email} asks to change ${Object.keys(change.changes ?? {}).join(', ') || 'the listing'}, ${wait(change.createdAt)}.`,
+      ] as Item,
+    })),
+    ...q.applications.map(({ app, org }) => ({
+      at: app.createdAt,
+      item: [
+        org.name,
+        `: company membership application from ${who(app.contactName, app.email)}, ${wait(app.createdAt)}.`,
+      ] as Item,
+    })),
+  ];
+  return items.sort((a, b) => a.at.getTime() - b.at.getTime()).map((i) => i.item);
+}
+
 /** A line split after its lead, e.g. "Connect" + " (27 November): 12 new". */
 const lead = (line: string, head: string): Item =>
   line.startsWith(head) ? [head, line.slice(head.length)] : line;
@@ -544,25 +602,23 @@ export function partOf(key: SummaryPart, d: SummaryData, now: Date): Part {
         items: d.drafts.slice(0, 20).map((p) => lead(draftLine(p), p.title)),
       };
     case 'directory': {
-      const total = d.ages.length;
-      if (!total) return { label, value: null, items: [] };
-      const oldest = Math.max(...d.ages);
       const q = d.queue;
       const kinds = [
         [q.pendingOrgs.length, 'new listing'],
-        [q.changes.length, 'owner change'],
         [q.pendingClaims.length, 'claim'],
+        [q.changes.length, 'owner change'],
         [q.applications.length, 'membership application'],
       ] as const;
+      const items = directoryItems(q, now);
+      if (!items.length) return { label, value: null, items: [] };
       return {
         label,
         value: kinds
           .filter(([k]) => k)
           .map(([k, w]) => count(k, w))
           .join(', '),
-        items: [
-          `Oldest waiting ${oldest} days${oldest > MODERATION_TARGET_DAYS ? `, over the ${MODERATION_TARGET_DAYS}-day target` : ''}.`,
-        ],
+        items:
+          items.length > 25 ? [...items.slice(0, 25), `And ${items.length - 25} more.`] : items,
       };
     }
     case 'renewals':
@@ -586,23 +642,24 @@ const EMPTY_NOTE: Record<Group, string> = {
   todo: 'All clear',
 };
 
-/** The key figures at the top, as tiles. */
+/** The week's key figures, as tiles under the This week heading. */
 export function summaryTiles(d: SummaryData) {
   const regs = d.upcoming.reduce((t, e) => t + e.newThisWeek, 0);
   return [
     `= ${d.joined.length} | ${d.joined.length === 1 ? 'new member' : 'new members'}`,
     `= ${regs} | ${regs === 1 ? 'new registration' : 'new registrations'}`,
-    `= ${todoCount(d)} | ${todoCount(d) === 1 ? 'thing to do' : 'things to do'}`,
+    `= ${d.messages} | ${d.messages === 1 ? 'message received' : 'messages received'}`,
   ];
 }
 
 /**
- * The whole {summary}, in the line marks of lib/email-outline.ts: the key figures, then each
- * group's heading with its parts that are switched on (label and figure in bold, one bullet per
- * item); the parts with nothing in them are gathered in one short note at the end of the group.
+ * The whole {summary}, in the line marks of lib/email-outline.ts: To do first (each part with a
+ * link to where to act on it), then This week with its key figures, then Coming up. Each group
+ * shows its parts that are switched on (label and figure in bold, one bullet per item); the parts
+ * with nothing in them are gathered in one short note at the end of the group.
  */
 export function summaryLines(d: SummaryData, on: Set<SummaryPart>, now: Date): string[] {
-  const out: string[] = summaryTiles(d);
+  const out: string[] = [];
   for (const [group, heading] of Object.entries(SUMMARY_GROUPS) as [Group, string][]) {
     const parts = SUMMARY_PARTS.filter((p) => p.group === group && on.has(p.key));
     if (!parts.length) continue;
@@ -611,8 +668,11 @@ export function summaryLines(d: SummaryData, on: Set<SummaryPart>, now: Date): s
         ? `${short(d.since)} to ${short(new Date(now.getTime() - 1))}`
         : group === 'next'
           ? `to ${short(new Date(d.until.getTime() - 1))}`
-          : '';
+          : todoCount(d, on)
+            ? count(todoCount(d, on), 'thing', 'things')
+            : 'all clear';
     out.push(`# ${heading}${sub ? ` | ${sub}` : ''}`);
+    if (group === 'week') out.push(...summaryTiles(d));
     const empty: string[] = [];
     for (const p of parts) {
       const part = partOf(p.key, d, now);
@@ -622,19 +682,29 @@ export function summaryLines(d: SummaryData, on: Set<SummaryPart>, now: Date): s
       }
       out.push(`##${group === 'todo' ? '!' : ''} ${part.label}: ${part.value}`);
       for (const it of part.items) out.push(typeof it === 'string' ? `- ${it}` : bullet(...it));
+      const link = group === 'todo' ? TODO_LINKS[p.key] : undefined;
+      if (link) out.push(`> ${link[0]} | ${siteUrl(link[1])}`);
     }
     if (empty.length) out.push(`~ ${EMPTY_NOTE[group]}: ${empty.join(', ')}.`);
   }
   return out;
 }
 
-const todoCount = (d: SummaryData) =>
-  d.toReview + d.unread + d.drafts.length + d.ages.length + d.socialFailed;
+/** How many things wait for the team, counting only the To do parts switched on. */
+const TODO_COUNTS: Partial<Record<SummaryPart, (d: SummaryData) => number>> = {
+  directory: (d) => d.ages.length,
+  'members-to-review': (d) => d.toReview,
+  'unread-messages': (d) => d.unread,
+  'social-failed': (d) => d.socialFailed,
+  drafts: (d) => d.drafts.length,
+};
+const todoCount = (d: SummaryData, on: Set<SummaryPart> = partsOn([])) =>
+  Object.entries(TODO_COUNTS).reduce((t, [k, f]) => t + (on.has(k as SummaryPart) ? f!(d) : 0), 0);
 
 /** The figures in the subject, e.g. "2 new members, 14 new registrations, 6 things to do". */
-export function summaryCounts(d: SummaryData) {
+export function summaryCounts(d: SummaryData, on: Set<SummaryPart> = partsOn([])) {
   const regs = d.upcoming.reduce((t, e) => t + e.newThisWeek, 0);
-  const todo = todoCount(d);
+  const todo = todoCount(d, on);
   return {
     members: newMembersCount(d.joined.length),
     registrations: count(regs, 'new registration'),
@@ -654,7 +724,7 @@ export async function weeklySummaryEmail(now: Date, text?: EmailText | null) {
   ]);
   const on = partsOn(settings.weeklySummaryOff ?? []);
   const w = applyTemplate(EMAIL_TEMPLATES[SUMMARY_KEY], withSummary(saved), {
-    ...summaryCounts(d),
+    ...summaryCounts(d, on),
     week: `${short(d.since)} to ${short(new Date(now.getTime() - 1))}`,
     summary: summaryLines(d, on, now),
   });

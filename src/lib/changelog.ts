@@ -20,6 +20,14 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
+    version: '26.12.15',
+    date: '2026-12-15',
+    pr: 165,
+    title: 'Listings to validate move to the top of the weekly summary',
+    summary:
+      'The team no longer gets an email for each new listing, claim, listing change or company membership application: the Monday weekly summary now starts with everything waiting for you, each listing on its own line with how long it has waited, and a link to where to act on each to-do.',
+  },
+  {
     version: '26.12.14',
     date: '2026-12-14',
     pr: 164,

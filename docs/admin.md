@@ -538,9 +538,10 @@ uses any more.
   there a link to claim it, or **Copy link** under "Or send the link yourself" to send that
   link personally (email, WhatsApp). They still verify their email and you approve the claim.
 
-The team also gets an email for each new request, and the directory is part of the weekly
-summary (see Emails > Weekly summary below), at the addresses in Settings > General > Admin
-notifications.
+There is no email for each new listing, claim, listing change or company membership
+application: they wait in **To review**, and every Monday the weekly summary lists each one at the
+top, oldest first, with how long it has waited and a link to To review (see Emails > Weekly
+summary below). The admin home page's "Waiting for you" shows them too.
 
 ## Members
 
@@ -804,7 +805,7 @@ tables.
   on the site).
 - **Settings**, one screen per section, each with its own Save button:
   - **General**: site name and description, contact email, **Admin notifications** (who gets the
-    team's emails: contact form messages, directory requests, the weekly summary and the
+    team's emails: contact form messages, the weekly summary and the
     day-before email of each event; **Send a test** emails them now and shows whether the email
     service accepted it), the **Email the team the day before each event** switch (on by
     default) and the analytics token.
@@ -940,8 +941,9 @@ and when:
 - **Community**: the newsletter confirmation (Email the community is written each time).
   **Privacy**: the "your data" link.
 - **Admin notifications** (to the team, at the addresses in Settings > General > Admin notifications): a
-  contact form message, a new listing, a claim, a listing change and a membership application to
-  review, the weekly summary and the day-before email of each event.
+  contact form message, the weekly summary and the day-before email of each event. Listings,
+  claims, listing changes and membership applications to review have no email of their own: they
+  are at the top of the weekly summary.
 
 ### Event tomorrow (team)
 
@@ -967,17 +969,23 @@ email of the next upcoming event, with today's figures, without marking it as se
 ### Weekly summary
 
 Every Monday at 9:00 (Bangkok), also on a quiet week, the team gets one email at the Admin
-notifications addresses, in three groups:
+notifications addresses, in three groups, what waits for you first:
 
+- **To do**, at the top: every ecosystem listing to validate on its own line (a new listing with
+  who asked, a claim with who claims it and whether their email domain matches the website, an
+  owner change with the fields changed, a company membership application with its contact), oldest
+  first, with how long it has waited (flagged past the 5-day target); then members to review,
+  messages to answer, failed social media posts, listing renewals due this month and blog posts in
+  draft. Each part ends with a link to the admin page where you act on it, and the heading says how
+  many things wait (or "all clear").
 - **This week** (the last 7 days): new members (job, company, what describes them, how they heard
   of us), event registrations per upcoming event, events held with how many came, blog posts
   published, newsletters sent, contact messages received, ecosystem listings added or published.
 - **Coming up** (the next 7 days): events with registered and waiting list, scheduled newsletters
   and social media posts, membership renewals due.
-- **To do**: members to review, messages to answer, failed social media posts, blog posts in draft, the directory queue (with
-  the oldest item's age against the 5-day target) and listing renewals due this month.
 
-It opens with three key figures (new members, new registrations, things to do). Each group has
+This week opens with three key figures (new members, new registrations, messages received). The
+subject starts with the number of things to do. Each group has
 its heading, each part its name and figure in bold with one bullet per member, event or post,
 to-do items with something waiting are marked in red, and the parts with nothing to report are
 gathered in one short grey line at the end of their group ("Nothing this week: events held,
