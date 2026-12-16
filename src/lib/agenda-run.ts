@@ -56,8 +56,12 @@ import {
   nextEventCheck,
   officialLinks,
   pageTitle,
+  clean,
+  normalisePrice,
   priceOnPage,
   pricesInText,
+  samePrice,
+  ticketLines,
   quoteOnPage,
   retryAfter,
   sniffImage,
@@ -68,6 +72,7 @@ import {
   type Checks,
 } from './agenda-check';
 import { RECAP_FALLBACK_MODEL, RECAP_MODEL, answerText } from './ai-recap';
+import { dropOnSight, judge } from './agenda-quality';
 import { getSettings } from './settings';
 import { slugify } from './format';
 import { randomToken } from './tokens';
@@ -384,11 +389,35 @@ async function saveCandidates(
       continue;
     }
     if (added >= MAX_NEW_PER_CHECK) continue;
+    // The same event under another link (same day, similar title), whatever its status: skipped,
+    // so a dropped or hidden event does not come back through a second listing.
+    const near = await db
+      .select({ title: agendaEvents.title, startsAt: agendaEvents.startsAt })
+      .from(agendaEvents)
+      .where(
+        and(
+          gte(agendaEvents.startsAt, new Date(startsAt.getTime() - 2 * 86_400_000)),
+          lte(agendaEvents.startsAt, new Date(startsAt.getTime() + 2 * 86_400_000)),
+        ),
+      );
+    if (near.some((n) => sameEvent({ title: c.title, startsAt }, n))) continue;
+    // Dropped at once when its title already says it (a paper conference, a small meetup outside
+    // Thailand…): saved as Not relevant, so its page is never read and it never comes back.
+    const dropReason = dropOnSight({
+      title: c.title,
+      url: c.url,
+      region,
+      organiser: c.organiser,
+      startsAt,
+      price: c.price,
+    });
+    const dropNow = !!dropReason;
     await db
       .insert(agendaEvents)
       .values({
         slug: await uniqueSlug(c.title),
-        status: 'pending',
+        status: dropNow ? 'rejected' : 'pending',
+        judgedAt: dropNow ? now : null,
         sourceId: source?.id ?? null,
         foundVia: source?.name ?? '',
         url: c.url,
@@ -409,7 +438,7 @@ async function saveCandidates(
         description: c.description ?? null,
         lineup: c.lineup ?? [],
         imageUrl: c.image ?? null,
-        notes: c.unchecked ? [UNCHECKED] : [],
+        notes: dropReason ? [dropReason] : c.unchecked ? [UNCHECKED] : [],
       })
       .onConflictDoNothing();
     added++;
@@ -481,18 +510,22 @@ async function organiserPage(url: string, title: string, start: Date | null, tz:
   return { page: first, listing: first };
 }
 
-/** Prices on the page near the words tickets, passes, fees… (a prize or a funding round is not one). */
+/** Prices on the page's ticket lines only (a member count, a prize or a funding round is not one). */
 function ticketPrices(text: string) {
-  const near = text
-    .split('\n')
-    .filter((l) =>
-      /ticket|pass\b|passes|price|pricing|fee|admission|entry|early.?bird|student|member|register|billet|tarif|ค่า/i.test(
-        l,
-      ),
-    )
-    .join('\n');
+  const near = ticketLines(text);
   return near ? pricesInText(near) : null;
 }
+
+/** Event platforms: their pages list other events and ads, so only their own ticket data counts. */
+const PLATFORM =
+  /(^|\.)(meetup\.com|luma\.com|lu\.ma|eventbrite\.[a-z.]+|eventpop\.me|peatix\.com|zipeventapp\.com|allevents\.in|10times\.com)$/i;
+const onPlatform = (url: string) => {
+  try {
+    return PLATFORM.test(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+};
 
 /** Everything one read of an event's page gives (organiser page, JSON-LD, the AI, the checks). */
 async function readPage(row: AgendaEvent, lookFor: string) {
@@ -520,16 +553,24 @@ async function readPage(row: AgendaEvent, lookFor: string) {
   const d = parsed.success ? parsed.data : null;
   // Price: the page's ticket data, then the prices written near "tickets", then the AI's when its
   // numbers are on the page; still none, the ticket or registration page once.
-  const aiPrice = d?.price && priceOnPage(d.price, text) ? d.price : null;
-  let price = (ldMatches ? ld?.price : null) ?? ticketPrices(text) ?? aiPrice;
+  // Price, most trusted first: the page's ticket data (schema.org offers), then the AI's price
+  // when each amount is on a ticket line of the page, then the ticket lines themselves (not on
+  // event platforms, whose pages list other events). Never a guess: none found = no price.
+  const ldPrice = normalisePrice(ldMatches ? ld?.price : null);
+  const aiPrice = d?.price && priceOnPage(d.price, text) ? normalisePrice(d.price) : null;
+  const platform = onPlatform(page.url);
+  let price = ldPrice ?? aiPrice ?? (platform ? null : ticketPrices(text));
+  let priceFrom: 'offers' | 'page' | null = ldPrice ? 'offers' : price ? 'page' : null;
   let priceText = text;
-  if (!price) {
+  if (!price && !platform) {
     const t = ticketLink(page.text, page.url);
     if (t) {
       try {
         const tp = await fetchPage(t);
         priceText = plainText(tp.text);
-        price = jsonLdEvents(tp.text, tp.url)[0]?.price ?? ticketPrices(priceText);
+        const offers = normalisePrice(jsonLdEvents(tp.text, tp.url)[0]?.price);
+        price = offers ?? ticketPrices(priceText);
+        priceFrom = offers ? 'offers' : price ? 'page' : null;
       } catch {
         /* no ticket page */
       }
@@ -551,6 +592,7 @@ async function readPage(row: AgendaEvent, lookFor: string) {
     d,
     aiFailed,
     price,
+    priceFrom,
     images,
     titleMatches,
     cancelled: CANCELLED.test(head),
@@ -656,8 +698,8 @@ export async function readEventPage(row: AgendaEvent, now = new Date()) {
   const pageStart = parseWhen(ld?.start ?? d?.start, tz);
   const pageEnd = parseWhen(ld?.end ?? d?.end, tz);
   const url = r?.official ?? row.url;
-  const venue = ld?.venue ?? d?.venue ?? row.venue ?? null;
-  const price = r?.price ?? row.price ?? null;
+  const venue = clean(ld?.venue) ?? clean(d?.venue) ?? clean(row.venue);
+  const price = r?.price ?? normalisePrice(row.price);
   let startsAt = pageStart ?? row.startsAt;
   let checks: Checks = {
     date: 'unconfirmed',
@@ -692,18 +734,18 @@ export async function readEventPage(row: AgendaEvent, now = new Date()) {
     tz,
     city: place.city ?? (region === 'online' ? 'Online' : null),
     venue,
-    address: ld?.address ?? d?.address ?? row.address ?? null,
+    address: clean(ld?.address) ?? clean(d?.address) ?? clean(row.address),
     price,
     isFree: price ? /^free\b/i.test(price) : (row.isFree ?? ld?.isFree ?? d?.free ?? null),
     language: d?.language ?? null,
-    organiser: row.organiser ?? ld?.organiser ?? d?.organiser ?? null,
+    organiser: clean(row.organiser) ?? clean(ld?.organiser) ?? clean(d?.organiser),
     organiserUrl: row.organiserUrl ?? ld?.organiserUrl ?? null,
     summary: d?.summary ?? (row.description ?? ld?.description)?.slice(0, 240) ?? null,
     description: d?.description ?? row.description ?? ld?.description ?? null,
     program: d?.program ?? [],
     lineup: d?.lineup.length ? d.lineup : row.lineup.length ? row.lineup : (ld?.lineup ?? []),
     topics: row.topics.length ? row.topics : (d?.topics ?? []),
-    big: d?.big ?? false,
+    big: false,
     imageUrl: stored?.url ?? row.imageUrl ?? r?.images[0]?.url ?? null,
     imageKey: row.imageKey ?? stored?.key ?? null,
     imageKind: row.imageKey ? row.imageKind : (stored?.kind ?? null),
@@ -751,21 +793,48 @@ export async function readEventPage(row: AgendaEvent, now = new Date()) {
   }
   const past = !!startsAt && startsAt.getTime() < now.getTime() - 12 * 3600_000;
   const outside = !keeps(regions, region);
-  // Goes live by itself only when the double check agrees: date and link confirmed, price not in doubt.
-  const auto =
-    source?.publish === 'auto' &&
-    !dupOf &&
+  // The editorial rules: paper conferences and non-tech events are dropped; outside Thailand
+  // only large events are kept. "Big" comes from the same rules, not from the AI alone.
+  const verdict = judge({
+    title: values.title,
+    url: values.url,
+    region,
+    organiser: values.organiser,
+    startsAt,
+    endsAt,
+    lineup: values.lineup,
+    price: values.price,
+    aiBig: d?.big ?? null,
+    text: r?.text.slice(0, 4000) ?? null,
+  });
+  values.big = verdict.big;
+  if (!verdict.keep && verdict.reason) notes.unshift(verdict.reason);
+  if (dupOf) notes.unshift(`Same event as #${dupOf}: dropped.`);
+  // The engine decides by itself: it publishes when the double check agrees (date confirmed,
+  // link the organiser's or an event platform's, price not in doubt) and drops what the rules
+  // reject. To review is only for what it cannot settle: the AI was down, the page could not be
+  // read, the date is in doubt, the page may say cancelled, or a visitor's suggestion. A source
+  // set to "Review first" still sends everything to review.
+  const rejected = !verdict.keep || d?.tech === false || !!dupOf;
+  const confirmed =
     !failure &&
     !r?.aiFailed &&
     !r?.cancelled &&
-    d?.tech !== false &&
+    d?.tech === true &&
     !row.notes.includes(UNCHECKED) &&
     !!startsAt &&
     checks.date === 'ok' &&
-    checks.link === 'ok' &&
-    checks.price !== 'conflict' &&
-    !suggested;
-  const status = past || outside ? 'hidden' : auto ? 'published' : 'review';
+    (checks.link === 'ok' || onPlatform(values.url)) &&
+    checks.price !== 'conflict';
+  const auto = source?.publish !== 'review' && !suggested && confirmed;
+  const status =
+    past || outside
+      ? 'hidden'
+      : rejected && !suggested && !failure && !r?.aiFailed
+        ? 'rejected'
+        : auto
+          ? 'published'
+          : 'review';
   // A visitor's suggestion was saved under a temporary address: it gets one from its title.
   const slug = suggested && title !== row.title ? await uniqueSlug(title) : row.slug;
   const missing = !values.price || !values.imageKey || (!values.venue && region !== 'online');
@@ -781,7 +850,11 @@ export async function readEventPage(row: AgendaEvent, now = new Date()) {
       dupOf,
       status,
       attempts: row.attempts + (failure ? 1 : 0),
-      nextCheckAt: status === 'hidden' ? null : nextEventCheck(startsAt, endsAt, now, missing),
+      nextCheckAt:
+        status === 'hidden' || status === 'rejected'
+          ? null
+          : nextEventCheck(startsAt, endsAt, now, missing),
+      judgedAt: now,
       publishedAt: status === 'published' ? now : null,
       updatedAt: now,
     })
@@ -825,7 +898,8 @@ export async function recheckEvent(row: AgendaEvent, now = new Date()) {
       .where(eq(agendaEvents.id, row.id));
     return 'failed';
   }
-  const missingNow = !row.price || !row.imageKey || (!row.venue && row.region !== 'online');
+  // A missing price alone does not force a new read: many events never publish one.
+  const missingNow = !row.imageKey || (!row.venue && row.region !== 'online');
   if (r.hash === row.pageHash && !missingNow) {
     await db
       .update(agendaEvents)
@@ -841,7 +915,7 @@ export async function recheckEvent(row: AgendaEvent, now = new Date()) {
   const ld = r.ld;
   const url = r.official ?? row.url;
   const pageStart = parseWhen(ld?.start ?? d?.start, row.tz);
-  const venue = ld?.venue ?? d?.venue ?? null;
+  const venue = clean(ld?.venue) ?? clean(d?.venue);
   const c = await doubleCheck(
     row,
     r,
@@ -870,21 +944,26 @@ export async function recheckEvent(row: AgendaEvent, now = new Date()) {
     if (row.venue) said.push(`venue → ${venue}`);
     changes.venue = venue;
   }
-  if (r.price && r.price !== row.price && (!row.price || c.checks.price === 'ok')) {
+  // A set price changes only for the page's own ticket data (schema.org offers); an empty one is
+  // filled from a price the double check found on a ticket line.
+  const priceOk = !row.price
+    ? c.checks.price !== 'conflict'
+    : r.priceFrom === 'offers' && c.checks.price === 'ok';
+  if (r.price && !samePrice(r.price, row.price) && priceOk) {
     if (row.price) said.push(`price ${row.price} → ${r.price}`);
     changes.price = r.price;
     changes.isFree = /^free\b/i.test(r.price);
   }
-  if (!row.address && (ld?.address ?? d?.address))
-    changes.address = ld?.address ?? d?.address ?? null;
+  if (!clean(row.address) && (clean(ld?.address) ?? clean(d?.address)))
+    changes.address = clean(ld?.address) ?? clean(d?.address);
   if (!row.summary && d?.summary) changes.summary = d.summary;
   if (!row.description && (d?.description ?? ld?.description))
     changes.description = d?.description ?? ld?.description ?? null;
   if (!row.lineup.length && (d?.lineup.length || ld?.lineup?.length))
     changes.lineup = d?.lineup.length ? d.lineup : (ld?.lineup ?? []);
   if (!row.program.length && d?.program.length) changes.program = d.program;
-  if (!row.organiser && (ld?.organiser ?? d?.organiser))
-    changes.organiser = ld?.organiser ?? d?.organiser ?? null;
+  if (!clean(row.organiser) && (clean(ld?.organiser) ?? clean(d?.organiser)))
+    changes.organiser = clean(ld?.organiser) ?? clean(d?.organiser);
   // A better picture: a photo replaces a logo or nothing.
   if (!row.imageKey || row.imageKind === 'logo') {
     const wanted = row.imageKey ? r.images.filter((i) => i.kind === 'photo') : r.images;
@@ -924,6 +1003,15 @@ export async function recheckEvent(row: AgendaEvent, now = new Date()) {
     status = 'review';
   }
   const after = { ...row, ...changes };
+  // Waiting in To review and now confirmed by the double check: it goes live by itself.
+  if (
+    status === 'review' &&
+    r.d?.tech !== false &&
+    readyToPublish({ ...after, checks: { ...c.checks }, notes }, now)
+  ) {
+    status = 'published';
+    changes.publishedAt = now;
+  }
   const missing = !after.price || !after.imageKey || (!after.venue && row.region !== 'online');
   // The "not found" warnings are written again from what the event has now.
   const generated = new Set(
@@ -991,14 +1079,102 @@ export async function runAgenda(now: Date) {
     .limit(Math.max(0, PAGES_PER_RUN - pending.length));
   const rechecked: string[] = [];
   for (const row of again) rechecked.push(await recheckEvent(row, now));
+  const judged = await judgeLoaded(now);
   const pictures = await copyPictures();
   return {
     checked,
+    judged,
     read,
     rechecked,
     pictures,
-    published: read.includes('published') || rechecked.includes('updated') || pictures > 0,
+    published:
+      read.includes('published') || rechecked.includes('updated') || judged > 0 || pictures > 0,
   };
+}
+
+const JUDGE_PER_RUN = 60;
+
+/**
+ * Whether an event waiting in To review can go live by itself: the double check confirmed its
+ * date and link (or it is on an event platform), its price is not in doubt, it is upcoming, and
+ * no note asks the team to look (cancelled, maybe not tech, a date to check, a visitor's
+ * suggestion, the same event as another).
+ */
+function readyToPublish(
+  e: Pick<AgendaEvent, 'dupOf' | 'notes' | 'foundVia' | 'startsAt' | 'checks' | 'url'>,
+  now: Date,
+) {
+  const doubtful = e.notes.some((n) =>
+    /cancelled or postponed|may not be a tech|could not|Date differs|Suggested by a visitor|The visitor wrote|check it|check before|check 20\d\d|Same event/i.test(
+      n,
+    ),
+  );
+  return (
+    !e.dupOf &&
+    !doubtful &&
+    e.foundVia !== 'Suggested by a visitor' &&
+    !!e.startsAt &&
+    e.startsAt > now &&
+    e.checks.date === 'ok' &&
+    (e.checks.link === 'ok' || onPlatform(e.url)) &&
+    e.checks.price !== 'conflict'
+  );
+}
+
+/**
+ * The editorial rules applied to events already on the agenda (loaded in bulk, or read before
+ * the rules existed), from what is stored: no page is read. Dropped events go to Not relevant,
+ * prices are written one way, placeholders ("Not shown") are cleared, "big" is set by the rules,
+ * and an event waiting in To review that the double check confirmed is published.
+ */
+async function judgeLoaded(now: Date) {
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(agendaEvents)
+    .where(
+      and(
+        isNull(agendaEvents.judgedAt),
+        eq(agendaEvents.adminEdited, false),
+        inArray(agendaEvents.status, ['review', 'published']),
+      ),
+    )
+    .limit(JUDGE_PER_RUN);
+  let changed = 0;
+  for (const row of rows) {
+    const v = judge({
+      title: row.title,
+      url: row.url,
+      region: row.region,
+      organiser: row.organiser,
+      startsAt: row.startsAt,
+      endsAt: row.endsAt,
+      lineup: row.lineup,
+      price: row.price,
+      aiBig: row.big,
+    });
+    const set: Partial<AgendaEvent> = { judgedAt: now };
+    if (!v.keep) {
+      Object.assign(set, {
+        status: 'rejected',
+        nextCheckAt: null,
+        notes: [...row.notes, v.reason ?? 'Dropped by the editorial rules.'],
+        updatedAt: now,
+      });
+    } else {
+      const price = normalisePrice(row.price);
+      if (price !== row.price)
+        Object.assign(set, { price, isFree: price ? /^free\b/i.test(price) : row.isFree });
+      for (const k of ['organiser', 'venue', 'address'] as const)
+        if (row[k] && !clean(row[k])) set[k] = null;
+      if (row.big !== v.big) set.big = v.big;
+      if (row.status === 'review' && readyToPublish(row, now))
+        Object.assign(set, { status: 'published', publishedAt: now, updatedAt: now });
+    }
+    await db.update(agendaEvents).set(set).where(eq(agendaEvents.id, row.id));
+    if (Object.keys(set).length > 1) changed++;
+  }
+  return changed;
 }
 
 /**

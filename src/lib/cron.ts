@@ -76,7 +76,9 @@ export async function agendaDue(now: Date, db: D1Database = env.DB) {
              OR EXISTS (SELECT 1 FROM agenda_events WHERE status = 'published'
                AND image_url IS NOT NULL AND image_key IS NULL AND image_attempts < 3)
              OR EXISTS (SELECT 1 FROM agenda_events WHERE status IN ('review', 'published')
-               AND admin_edited = 0 AND next_check_at <= ?1) AS due`,
+               AND admin_edited = 0 AND next_check_at <= ?1)
+             OR EXISTS (SELECT 1 FROM agenda_events WHERE status IN ('review', 'published')
+               AND admin_edited = 0 AND judged_at IS NULL) AS due`,
       )
       .bind(t)
       .first<{ due: number }>();

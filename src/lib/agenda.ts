@@ -567,7 +567,7 @@ export type AiDetail = z.infer<typeof AiDetailAnswer>;
 
 /** The team's "What to look for" (Sources tab) when never saved. */
 export const DEFAULT_LOOK_FOR =
-  'Tech, startup, AI, fintech, developer, product, design, cybersecurity, climate tech and investor events. Not job fairs, crypto trading courses, MLM, real estate or general sales seminars.';
+  'Tech, startup, AI, fintech, developer, product, design, cybersecurity, climate tech and investor events. Not job fairs, crypto trading courses, MLM, real estate, defence or general sales seminars, and not academic paper conferences that charge authors fees.';
 
 export const SYSTEM = `You read web pages for the Tech agenda of La French Tech Bangkok, a list of technology events in Bangkok, Thailand, Singapore, Southeast Asia (ASEAN) and France. You answer with one JSON object only, no other text. You never invent facts: a value the page does not give is null.`;
 
@@ -612,7 +612,7 @@ Already known: ${JSON.stringify({ title: known.title, start: known.start, venue:
 What counts as a tech event: ${lookFor}
 
 From the page, give:
-{"title", "start" and "end" ("YYYY-MM-DDTHH:MM" local time at the venue), "city", "country", "online", "venue", "address", "price" (exactly as written on the page, in its own currency, never converted; "Free" when free; several ticket types as a range from the cheapest to the dearest, e.g. "฿450 – ฿900"; leave out a 0 that is only a waitlist or "get notified" option), "free" (true/false/null), "language", "organiser", "summary" (one or two plain sentences on what the event is, in English, no hype), "description" (the organiser's description, up to 15 lines, in English, plain text), "program" ([{"time": "HH:MM", "title"}], the agenda if the page has one), "lineup" (speakers, hosts or partners named on the page, "Name (Company)"), "topics" (0 to 3 of: ${TOPICS.join(', ')}), "big" (true for a large conference, summit, festival or expo, not a meetup), "tech" (true when it is a tech event as defined above)}
+{"title", "start" and "end" ("YYYY-MM-DDTHH:MM" local time at the venue), "city", "country", "online", "venue", "address", "price" (exactly as written on the page, in its own currency, never converted; "Free" when free; several ticket types as a range from the cheapest to the dearest, e.g. "฿450 – ฿900"; leave out a 0 that is only a waitlist or "get notified" option), "free" (true/false/null), "language", "organiser", "summary" (one or two plain sentences on what the event is, in English, no hype), "description" (the organiser's description, up to 15 lines, in English, plain text), "program" ([{"time": "HH:MM", "title"}], the agenda if the page has one), "lineup" (speakers, hosts or partners named on the page, "Name (Company)"), "topics" (0 to 3 of: ${TOPICS.join(', ')}), "big" (true only for a large conference, summit, festival or expo whose page shows its size: several days, thousands of attendees, dozens of speakers or exhibitors; false for meetups, talks, workshops and academic paper conferences), "tech" (true when it is a tech event as defined above)}
 Copy dates, venue and prices only from this page; null when the page does not say.
 
 Page content:

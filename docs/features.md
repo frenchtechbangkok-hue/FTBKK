@@ -660,6 +660,35 @@ screen by screen for the team.
   doubtful events (not really tech, dates only from a listing, no year) back in To review. The
   dozen whose page could not be read are left to the cron's re-read. `copyPictures` keeps a
   `logo` kind.
+- **Editorial rules and touchless publishing** (26.12.25, migration 0066, `lib/agenda-quality.ts`,
+  review by Fable 5.2 in the project files `tech-agenda-research/fable-review-2026-12-16.md`):
+  - _What is kept_ (`judge`): in Bangkok and Thailand every tech event, small meetups included.
+    Elsewhere (Singapore, ASEAN, France, online) only large events: a score from the title
+    (summit, expo, festival, congress… 2 points; conference, forum, world… 1), several days, a
+    lineup of 12 or more, the AI's "large" answer, a list of flagship events (VivaTech, WAICF,
+    Devoxx, Black Hat, GITEX, TOKEN2049, Singapore FinTech Festival…); small formats (meetup,
+    talk, workshop, mingle, breakfast, webinar…) count −3. 2 points to stay, 3 in France. Always
+    dropped: academic paper conferences that charge authors (IFERP, academicsworld, WASET…,
+    "International Conference on…" with US$ fees) and non-tech events (defence, carbon markets,
+    construction, property, jobs). "Big conference" is set by the same score (3 or more), not by
+    the AI alone. Dropped events go to Not relevant with the reason; a listing whose title already
+    says it is saved as Not relevant without reading its page, and the same event under another
+    link (same day, similar title, any status) is not added again.
+  - _Prices_ (`normalisePrice`, `ticketLines`): the page's ticket data first, then the AI's price
+    only when every amount is on a ticket line of the page, then the ticket lines themselves (not
+    on Meetup, Luma, Eventbrite and other platforms, whose pages show other events). Lines with
+    members, attendees, prizes, funding, discounts are ignored; years, sums above a ticket's size,
+    and a stray "1" or "3" next to a real pass are dropped. One way of writing: "฿3,000",
+    "€499 – €1,999", "Up to $615.41". A set price changes only for the page's own ticket data.
+    "Not shown"-type answers are cleared from organiser, venue and address.
+  - _Touchless_: an event publishes by itself when the double check confirms its date and link
+    (or it is on an event platform), its price is not in doubt and the AI says it is tech, whatever
+    the source (all sources set to Publish automatically by 0066; "Review first" still works).
+    To review keeps only real doubts: AI down, page not read, date unconfirmed, maybe cancelled,
+    maybe not tech, visitors' suggestions. A re-read that confirms a waiting event publishes it.
+    Events already on the agenda are judged once by the cron from what is stored (`judgeLoaded`,
+    60 per run, `judged_at`).
+  - The public page no longer repeats the three big conferences in the month list.
 - **Prices** are kept as the organiser shows them, in their own currency (never converted). Several
   ticket types show as a range from the cheapest to the dearest (`฿450 – ฿900`; a 0 next to paid prices is a
   "Get notified" option, not a ticket, so `lowPrice 0, highPrice 929.58` reads `Up to US$929.58`), from schema.org offers or the AI.

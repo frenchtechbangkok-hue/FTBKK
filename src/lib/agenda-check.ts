@@ -252,12 +252,22 @@ const CURRENCIES: [RegExp, string][] = [
   [/₫|\bVND\b/i, '₫'],
   [/\$/, '$'],
 ];
-const AMOUNT = String.raw`\d{1,3}(?:[,.\s]\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?`;
-const SYMBOL = String.raw`฿|THB|S\$|SGD|US\$|USD|€|EUR|RM|MYR|Rp\.?|IDR|₱|PHP|₫|VND|\$`;
-const AFTER = String.raw`THB|baht|Baht|บาท|SGD|USD|EUR|MYR|IDR|PHP|VND|€`;
+// "1,500", "1.500,00", "12.50", "400"; never a number glued to more digits ("$150 2027" is not 150,202).
+const AMOUNT = String.raw`\d{1,3}(?:[,.]\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d+(?:[.,]\d{1,2})?(?!\d)`;
+const SYMBOL = String.raw`฿|THB|S\$|SGD|US\$|USD|€|EUR|RM|MYR|Rp\.?|IDR|₱|PHP|₫|VND|£|GBP|\$`;
+const AFTER = String.raw`THB|baht|Baht|บาท|SGD|USD|EUR|MYR|IDR|PHP|VND|GBP|€|£`;
+const MONEY_RE = () =>
+  new RegExp(String.raw`(${SYMBOL})\s?(${AMOUNT})|(${AMOUNT})\s?(${AFTER})(?![A-Za-z])`, 'g');
+const symbolOf = (raw: string) =>
+  ([...CURRENCIES, [/£|\bGBP\b/i, '£'] as [RegExp, string]].find(([r]) => r.test(raw))?.[1] ??
+    '') as string;
 
 const toNumber = (s: string) => {
   const t = s.replace(/\s/g, '');
+  // "1.999,00" (European): dots for thousands, comma for decimals.
+  if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(t)) return Number(t.replace(/\./g, '').replace(',', '.'));
+  // "499,00": comma for decimals.
+  if (/^\d+,\d{2}$/.test(t)) return Number(t.replace(',', '.'));
   // "1.500" or "1,500" as thousands; "12.50" as decimals.
   if (/^\d{1,3}([.,]\d{3})+$/.test(t)) return Number(t.replace(/[.,]/g, ''));
   return Number(t.replace(/,/g, ''));
@@ -265,50 +275,132 @@ const toNumber = (s: string) => {
 const money = (sym: string, n: number) =>
   `${sym}${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 
-/**
- * Prices written on a page ("from 400 THB for students", "S$290", "€125 – €495"), as the team
- * shows them: the range of the paid tickets in the page's currency. Null when none is found.
- */
-export function pricesInText(text: string) {
+/** Amounts above this are not a ticket (a funding round, a prize, a member count). Rp and ₫ aside. */
+const MAX_TICKET: Record<string, number> = { Rp: 100_000_000, '₫': 500_000_000, '฿': 300_000 };
+
+/** The amounts of a text, with their currency: years, counts and huge sums left out. */
+function amountsIn(text: string) {
   const found: { n: number; sym: string }[] = [];
-  const re = new RegExp(String.raw`(${SYMBOL})\s?(${AMOUNT})|(${AMOUNT})\s?(${AFTER})\b`, 'g');
-  for (const m of text.matchAll(re)) {
-    const raw = m[1] ?? m[4] ?? '';
-    const sym = CURRENCIES.find(([r]) => r.test(raw))?.[1] ?? '';
+  for (const m of text.matchAll(MONEY_RE())) {
+    const sym = symbolOf(m[1] ?? m[4] ?? '');
     const n = toNumber(m[2] ?? m[3] ?? '');
-    if (!sym || Number.isNaN(n) || n > 100_000_000) continue;
-    // A year or a time read as a price ("$2027"): skipped.
-    if (/^20\d\d$/.test(String(n)) && sym === '$') continue;
+    if (!sym || Number.isNaN(n)) continue;
+    if (/^20\d\d$/.test(String(n))) continue; // a year read as a price ("€2027")
+    if (n > (MAX_TICKET[sym] ?? 20_000)) continue;
     found.push({ n, sym });
   }
-  if (!found.length) {
-    return /\b(free (admission|entry|event|of charge|to attend|registration)|entry is free|admission free)\b/i.test(
-      text,
-    )
-      ? 'Free'
-      : null;
-  }
-  const counts = new Map<string, number>();
-  for (const f of found) counts.set(f.sym, (counts.get(f.sym) ?? 0) + 1);
-  const sym = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0];
-  const paid = found.filter((f) => f.sym === sym && f.n > 0).map((f) => f.n);
+  return found;
+}
+
+/** A range of paid tickets in one currency, as the team shows it ("฿450 – ฿900", "Up to US$929.58"). */
+function rangeOf(sym: string, nums: number[]) {
+  const paid = nums.filter((n) => n > 0);
   if (!paid.length) return 'Free';
   const low = Math.min(...paid);
   const high = Math.max(...paid);
-  return low === high ? money(sym, low) : `${money(sym, low)} – ${money(sym, high)}`;
+  // A 0 next to a paid ticket is a "Get notified" or waitlist option: "Up to US$929.58".
+  if (low === high)
+    return paid.length < nums.length ? `Up to ${money(sym, high)}` : money(sym, low);
+  // A "1" or "3" next to a €2,195 pass is a code, a quantity or a discount, not a ticket.
+  if (low < high * 0.05) return `Up to ${money(sym, high)}`;
+  return `${money(sym, low)} – ${money(sym, high)}`;
 }
 
-const numbersIn = (s: string) =>
-  [...s.matchAll(new RegExp(AMOUNT, 'g'))].map((m) => toNumber(m[0])).filter((n) => n > 0);
+const FREE_WORDS =
+  /\b(free (admission|entry|event|of charge|to attend|registration|ticket)|entry is free|admission (is )?free|free for all|no charge|gratuit|เข้าฟรี)\b/i;
 
-/** Whether every amount of a price is written on the page (an AI price must not be made up). */
+/**
+ * Prices written on a page ("from 400 THB for students", "S$290", "€125 – €495"), as the team
+ * shows them: the range of the paid tickets in the page's currency. Null when none is found.
+ * Give it ticket lines only (ticketLines): any other amount on a page is not a ticket.
+ */
+export function pricesInText(text: string) {
+  const found = amountsIn(text);
+  if (!found.length) return FREE_WORDS.test(text) ? 'Free' : null;
+  const counts = new Map<string, number>();
+  for (const f of found) counts.set(f.sym, (counts.get(f.sym) ?? 0) + 1);
+  const sym = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+  return rangeOf(
+    sym,
+    found.filter((f) => f.sym === sym).map((f) => f.n),
+  );
+}
+
+/** Words that make a line about tickets; other words that make an amount something else. */
+const TICKET_WORDS =
+  /\b(tickets?|pass(es)?|admission|early[ -]?bird|regular|standard|vip|delegate|registration fee|entry fee|fees?|price|pricing|tarifs?|billets?|students?|ค่าเข้า|บัตร)\b/i;
+const NOT_A_TICKET =
+  /\b(members?|attendees|participants|people|followers|prize|prizes|raised|funding|fund|invest(ed|ment|ors?)?|billion|million|bn|mn|save|saving|off|discount|sponsor(s|ship)?|grant|revenue|valuation|market|salary|jobs?|worth|award)\b/i;
+
+/** The lines of a page that talk about tickets, without counts, prizes or funding. */
+export function ticketLines(text: string) {
+  return text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.length < 400 && TICKET_WORDS.test(l) && !NOT_A_TICKET.test(l))
+    .join('\n');
+}
+
+/** Whether every amount of a price is written next to a currency on a ticket line of the page. */
 export function priceOnPage(price: string, text: string) {
-  if (/^free\b/i.test(price.trim())) return /free|gratuit|ฟรี|no charge|complimentary/i.test(text);
-  const want = numbersIn(price);
+  if (/^free\b/i.test(price.trim()))
+    return FREE_WORDS.test(text) || /\bfree\b/i.test(ticketLines(text));
+  const want = amountsIn(normalisePrice(price) ?? price).map((a) => a.n);
   if (!want.length) return false;
-  const have = new Set(numbersIn(text));
+  const have = new Set(amountsIn(ticketLines(text)).map((a) => a.n));
   return want.every((n) => have.has(n));
 }
+
+/** Words an AI or a listing writes when it has no value (stored as nothing). */
+export const PLACEHOLDER =
+  /^(not shown|not stated|not given|n\/?a|none|null|unknown|tb[ac]|to be (announced|confirmed)|-+)\.?$/i;
+export const clean = (s: string | null | undefined) => {
+  const t = s?.trim();
+  return t && !PLACEHOLDER.test(t) ? t : null;
+};
+
+/**
+ * One way of writing prices on the site: "THB3,000.00" → "฿3,000", "€499,00 – €1.999,00" →
+ * "€499 – €1,999", "140 € HT" → "€140 HT", "$0 – $615.41" → "Up to $615.41". Wording without
+ * amounts ("By invitation", "Free trade registration") stays as it is; nothing usable → null.
+ */
+export function normalisePrice(price: string | null | undefined) {
+  const p = clean(price);
+  if (!p) return null;
+  if (/^free\b/i.test(p) && !amountsIn(p).length) return p.replace(/^free\b/i, 'Free');
+  const found = amountsIn(p);
+  if (!found.length) return /\d/.test(p) ? null : p;
+  // Several currencies or extra wording ("members", "+VAT", "per student") are kept as written,
+  // only the amounts are tidied.
+  const sym = found[0]!.sym;
+  const tail = (p.match(/\b(HT|TTC|excl\.? VAT|incl\.? VAT|\+ ?VAT)\b.*$/i)?.[0] ?? '').trim();
+  const words = p
+    .replace(MONEY_RE(), '')
+    .replace(/\b(HT|TTC|excl\.? VAT|incl\.? VAT|\+ ?VAT)\b.*$/i, '')
+    .replace(/[–\-—to,;/()]+/gi, ' ')
+    .replace(/\b(from|up|starting|at|only|tickets?)\b/gi, ' ')
+    .trim();
+  if (words || /[();]/.test(p) || found.some((f) => f.sym !== sym)) {
+    return p.replace(MONEY_RE(), (m, s1, a1, a2, s2) =>
+      money(symbolOf(s1 ?? s2 ?? ''), toNumber(a1 ?? a2 ?? '')),
+    );
+  }
+  const r = rangeOf(
+    sym,
+    found.map((f) => f.n),
+  );
+  const range =
+    /^up to\b/i.test(p) && found.length === 1
+      ? `Up to ${r}`
+      : /^from\b/i.test(p) && found.length === 1
+        ? `From ${r}`
+        : r;
+  return tail ? `${range} ${tail}` : range;
+}
+
+/** Whether two prices say the same thing, however they are written. */
+export const samePrice = (a: string | null | undefined, b: string | null | undefined) =>
+  (normalisePrice(a) ?? '').toLowerCase() === (normalisePrice(b) ?? '').toLowerCase();
 
 // ---------- what the AI gets to read ----------
 

@@ -1144,6 +1144,8 @@ export const agendaEvents = sqliteTable(
     /** 'photo' (the event's picture) or 'logo' (shown whole on a light tile). */
     imageKind: text('image_kind'),
     imageAttempts: integer('image_attempts').notNull().default(0),
+    /** When the editorial rules (lib/agenda-quality.ts) last judged the event; null = to judge. */
+    judgedAt: ts('judged_at'),
     publishedAt: ts('published_at'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

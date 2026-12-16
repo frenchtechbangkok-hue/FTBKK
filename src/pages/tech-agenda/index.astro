@@ -22,9 +22,12 @@ const list = all.filter(
     (!price || (price === 'free' ? e.isFree === true : e.isFree === false)),
 );
 const big = !where && !topic && !price ? list.filter((e) => e.big).slice(0, 3) : [];
+// The big conferences shown on top are not repeated in the month list.
+const shown = new Set(big.map((e) => e.id));
+const rest = list.filter((e) => !shown.has(e.id));
 const month = dateFormat('en-GB', { timeZone: 'Asia/Bangkok', month: 'long', year: 'numeric' });
 const byMonth = Object.entries(
-  list.reduce<Record<string, typeof list>>((acc, e) => {
+  rest.reduce<Record<string, typeof list>>((acc, e) => {
     (acc[month.format(e.startsAt!)] ??= []).push(e);
     return acc;
   }, {}),

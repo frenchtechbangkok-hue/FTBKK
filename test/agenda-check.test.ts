@@ -5,8 +5,10 @@ import {
   isAggregator,
   nextEventCheck,
   officialLinks,
+  normalisePrice,
   priceOnPage,
   pricesInText,
+  ticketLines,
   quoteOnPage,
   sniffImage,
   ticketLink,
@@ -51,7 +53,7 @@ describe('Tech agenda checks', () => {
       '฿400 – ฿8,000',
     );
     expect(pricesInText('Tickets: S$290')).toBe('S$290');
-    expect(pricesInText('Get notified US$0 · VIP US$929.58')).toBe('US$929.58');
+    expect(pricesInText('Get notified US$0 · VIP US$929.58')).toBe('Up to US$929.58');
     expect(pricesInText('Free admission, register now')).toBe('Free');
     expect(pricesInText('A talk about AI')).toBeNull();
     expect(pricesInText('Startups €125, Summit €225, Premium €495 excl. VAT')).toBe('€125 – €495');
@@ -145,5 +147,28 @@ describe('Tech agenda checks', () => {
     expect(days(nextEventCheck(at(10), null, now, false))).toBe(2);
     expect(days(nextEventCheck(at(2), null, now, false))).toBe(1);
     expect(nextEventCheck(at(-2), at(-1), now, false)).toBeNull();
+  });
+});
+
+describe('prices the team can trust', () => {
+  it('ignores amounts that are not tickets', () => {
+    expect(
+      pricesInText(ticketLines('Join 3,150 members\nPrize pool $150\nRaised €150,000 seed')),
+    ).toBeNull();
+    expect(pricesInText('$150 2027')).toBe('$150');
+    expect(pricesInText('VIP pass €2,195, code 3 for €3')).toBe('Up to €2,195');
+    expect(priceOnPage('$150', 'about 150 attendees\nTickets $20')).toBe(false);
+  });
+
+  it('writes every price one way', () => {
+    expect(normalisePrice('THB3,000.00')).toBe('฿3,000');
+    expect(normalisePrice('€499,00 – €1.999,00')).toBe('€499 – €1,999');
+    expect(normalisePrice('140 € HT')).toBe('€140 HT');
+    expect(normalisePrice('$0 – $615.41')).toBe('Up to $615.41');
+    expect(normalisePrice('Not shown')).toBeNull();
+    expect(normalisePrice('By invitation (request access)')).toBe('By invitation (request access)');
+    expect(normalisePrice('฿5,200 members, ฿7,500 non-members (excl. 7% VAT)')).toBe(
+      '฿5,200 members, ฿7,500 non-members (excl. 7% VAT)',
+    );
   });
 });
