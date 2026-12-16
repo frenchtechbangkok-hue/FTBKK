@@ -23,9 +23,9 @@ export const RELEASES: Release[] = [
     version: '26.12.26',
     date: '2026-12-16',
     pr: 176,
-    title: 'Tech agenda: events waiting in To review are read again now',
+    title: 'Tech agenda: events abroad filed under Bangkok and empty listings dropped',
     summary:
-      'The events still waiting in To review are read again at once instead of in two days, and go live by themselves when their date is confirmed, also when only a listing site’s link was found (the organiser’s page is still looked for at each reading).',
+      'Events from another country filed under Bangkok by their source (".NET Conf Torino"), events known only from a listing site with no organiser, and listing-only events abroad are dropped; every event is judged again and the waiting ones are read again now.',
   },
   {
     version: '26.12.25',

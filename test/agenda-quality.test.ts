@@ -44,6 +44,26 @@ describe('agenda editorial rules', () => {
     ).toBe(false);
   });
 
+  it('drops events abroad filed under Bangkok, and listing-only events abroad', () => {
+    expect(ev('.NET Conf 2026 Torino', 'bangkok', { city: 'Turin, Italy, Turin' }).keep).toBe(
+      false,
+    );
+    expect(ev('Only Devs: talks', 'bangkok', { city: 'Khlong Tan Nuea, Watthana' }).keep).toBe(
+      true,
+    );
+    expect(
+      ev('AI for Developers', 'online', {
+        endsAt: day('2027-03-02'),
+        aiBig: true,
+        listingOnly: true,
+      }).keep,
+    ).toBe(false);
+    expect(ev('Bangkok Dev Day', 'bangkok', { listingOnly: true }).keep).toBe(false);
+    expect(
+      ev('Bangkok Dev Day', 'bangkok', { listingOnly: true, organiser: 'GDG Bangkok' }).keep,
+    ).toBe(true);
+  });
+
   it('drops events that are not tech', () => {
     expect(ev('IMDEX Asia 2027', 'singapore').keep).toBe(false);
     expect(ev('Climate Futures APAC Summit 2027: carbon markets', 'bangkok').keep).toBe(false);

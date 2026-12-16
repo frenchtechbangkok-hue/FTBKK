@@ -795,10 +795,13 @@ export async function readEventPage(row: AgendaEvent, now = new Date()) {
   const outside = !keeps(regions, region);
   // The editorial rules: paper conferences and non-tech events are dropped; outside Thailand
   // only large events are kept. "Big" comes from the same rules, not from the AI alone.
+  values.lineup = values.lineup.filter((l) => titleSimilarity(l, values.title) < 0.8);
   const verdict = judge({
     title: values.title,
     url: values.url,
     region,
+    city: values.city,
+    listingOnly: isAggregator(values.url),
     organiser: values.organiser,
     startsAt,
     endsAt,
@@ -1116,9 +1119,7 @@ function readyToPublish(
     !!e.startsAt &&
     e.startsAt > now &&
     e.checks.date === 'ok' &&
-    // A listing site's link whose organiser page was not found is kept rather than left
-    // waiting: its date is confirmed, and each re-read still looks for the organiser's page.
-    (e.checks.link === 'ok' || onPlatform(e.url) || isAggregator(e.url)) &&
+    (e.checks.link === 'ok' || onPlatform(e.url)) &&
     e.checks.price !== 'conflict'
   );
 }
@@ -1144,18 +1145,22 @@ async function judgeLoaded(now: Date) {
     .limit(JUDGE_PER_RUN);
   let changed = 0;
   for (const row of rows) {
+    const lineup = row.lineup.filter((l) => titleSimilarity(l, row.title) < 0.8);
     const v = judge({
       title: row.title,
       url: row.url,
       region: row.region,
-      organiser: row.organiser,
+      city: row.city,
+      organiser: clean(row.organiser),
       startsAt: row.startsAt,
       endsAt: row.endsAt,
-      lineup: row.lineup,
+      lineup,
       price: row.price,
       aiBig: row.big,
+      listingOnly: isAggregator(row.url),
     });
     const set: Partial<AgendaEvent> = { judgedAt: now };
+    if (lineup.length !== row.lineup.length) set.lineup = lineup;
     if (!v.keep) {
       Object.assign(set, {
         status: 'rejected',

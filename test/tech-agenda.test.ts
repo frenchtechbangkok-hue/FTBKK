@@ -79,6 +79,8 @@ describe('Tech agenda: dates and places', () => {
   it('files places in the regions, France included', () => {
     expect(regionOf({ city: 'Bangkok', country: 'Thailand' }, 'asean')).toBe('bangkok');
     expect(regionOf({ city: 'Chiang Mai', country: 'TH' }, 'bangkok')).toBe('thailand');
+    expect(regionOf({ city: 'Turin, Italy' }, 'bangkok')).toBeNull();
+    expect(regionOf({ city: 'Khlong Toei' }, 'bangkok')).toBe('bangkok');
     expect(regionOf({ city: 'Singapore', country: null }, 'bangkok')).toBe('singapore');
     expect(regionOf({ city: 'Jakarta', country: 'Indonesia' }, 'bangkok')).toBe('asean');
     expect(regionOf({ city: 'Paris', country: 'France' }, 'bangkok')).toBe('france');

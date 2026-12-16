@@ -689,9 +689,11 @@ screen by screen for the team.
     Events already on the agenda are judged once by the cron from what is stored (`judgeLoaded`,
     60 per run, `judged_at`).
   - The public page no longer repeats the three big conferences in the month list.
-  - 26.12.26 (migration 0067): waiting events are read again at once (0066 had postponed re-reads by
-    two days). A waiting event whose date is confirmed also goes live with a listing site's link
-    when the organiser's page was not found; later re-reads still replace it by the organiser's.
+  - 26.12.26 (migration 0067): a city that is not in Thailand on a Bangkok source ("Turin, Italy"
+    from a dev.events Bangkok list) is outside the agenda (`regionOf`, and `judge` for stored
+    events); an event known only from a listing site with no organiser is dropped, and abroad such
+    an event loses 2 size points; a lineup that only repeats the title is cleared. Every event is
+    judged again, and waiting ones are read again at once (0066 had postponed re-reads).
 - **Prices** are kept as the organiser shows them, in their own currency (never converted). Several
   ticket types show as a range from the cheapest to the dearest (`฿450 – ฿900`; a 0 next to paid prices is a
   "Get notified" option, not a ticket, so `lowPrice 0, highPrice 929.58` reads `Up to US$929.58`), from schema.org offers or the AI.
