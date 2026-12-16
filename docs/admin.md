@@ -811,6 +811,11 @@ date, venue, price, picture, program and lineup. The menu shows a red number whe
   picture, **Big conference** (shown at the top of the page) and On the site (Published, To
   review, Hidden). **Delete** removes it for good, but it can come back from its source: prefer
   Not relevant.
+- **What the agenda keeps**: in Bangkok and Thailand every tech event; elsewhere (Singapore,
+  ASEAN, France, online) only large events (conferences, summits, expos, festivals). Academic paper
+  conferences and non-tech events are dropped. Dropped events are under Published > not relevant,
+  with the reason; **Back to review** brings one back. Events publish by themselves once their
+  date and link are confirmed: To review only holds what the site could not settle.
 - **Checks**: before an event goes live by itself, the site looks for its date, venue and price on
   the organiser's own page. When the link was a listing site (dev.events, 10times…), it follows it
   to the organiser's page and uses that link. Notes you may see: "Date differs: the listing says

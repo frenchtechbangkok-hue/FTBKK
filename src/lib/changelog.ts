@@ -20,6 +20,14 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
+    version: '26.12.25',
+    date: '2026-12-16',
+    pr: 175,
+    title: 'Tech agenda: fewer wrong prices, less noise, publishes by itself',
+    summary:
+      'Prices now come only from ticket data or ticket lines of the page and are written one way (no more "$150" on free meetups); academic paper conferences, non-tech events and small events outside Thailand are dropped; the engine publishes what its checks confirm and keeps To review for real doubts.',
+  },
+  {
     version: '26.12.24',
     date: '2026-12-15',
     pr: 174,
