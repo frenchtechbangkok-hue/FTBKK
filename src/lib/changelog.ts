@@ -22,6 +22,7 @@ export const RELEASES: Release[] = [
   {
     version: '26.12.26',
     date: '2026-12-16',
+    pr: 176,
     title: 'Tech agenda: events waiting in To review are read again now',
     summary:
       'The events still waiting in To review are read again at once instead of in two days, and go live by themselves when their date is confirmed, also when only a listing site’s link was found (the organiser’s page is still looked for at each reading).',
