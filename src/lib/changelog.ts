@@ -20,6 +20,13 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
+    version: '26.12.26',
+    date: '2026-12-16',
+    title: 'Tech agenda: events waiting in To review are read again now',
+    summary:
+      'The events still waiting in To review are read again at once instead of in two days, and go live by themselves when their date and link are confirmed.',
+  },
+  {
     version: '26.12.25',
     date: '2026-12-16',
     pr: 175,
