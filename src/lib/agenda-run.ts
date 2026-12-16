@@ -1116,7 +1116,9 @@ function readyToPublish(
     !!e.startsAt &&
     e.startsAt > now &&
     e.checks.date === 'ok' &&
-    (e.checks.link === 'ok' || onPlatform(e.url)) &&
+    // A listing site's link whose organiser page was not found is kept rather than left
+    // waiting: its date is confirmed, and each re-read still looks for the organiser's page.
+    (e.checks.link === 'ok' || onPlatform(e.url) || isAggregator(e.url)) &&
     e.checks.price !== 'conflict'
   );
 }
