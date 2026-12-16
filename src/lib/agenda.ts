@@ -84,6 +84,10 @@ const low = (s: string | null | undefined) => (s ?? '').trim().toLowerCase();
  * The region of a place, or null when it is outside what the agenda covers. A page that names no
  * country takes its source's region.
  */
+/** Places of Thailand, Bangkok districts included (a city outside it on a Bangkok source is abroad). */
+export const THAI_CITY =
+  /bangkok|krung thep|thailand|thai|nonthaburi|pathum|samut|chiang|phuket|pattaya|chon ?buri|rayong|khon kaen|hua hin|krabi|hat yai|songkhla|udon|korat|nakhon|ayutthaya|samui|sukhumvit|silom|sath[oa]rn|watthana|khlong|bang ?|lat ?phrao|chatuchak|huai khwang|din daeng|ratchathewi|phaya thai|yan ?nawa|khet|khwaeng|ekkamai|thong ?lo|ratchada|rama|siam|lumpini|ploen ?chit|phra nakhon|on ?nut|asok|nana|impact|muang thong|ประเทศไทย|กรุงเทพ/i;
+
 export function regionOf(
   place: { city?: string | null; country?: string | null; online?: boolean },
   fallback: Region,
@@ -107,6 +111,9 @@ export function regionOf(
     if (CITY_TZ[city] === 'Europe/Paris') return 'france';
     return 'asean';
   }
+  // A city the source's region does not know ("Turin, Italy" on a Bangkok listing) is abroad.
+  if (city && (fallback === 'bangkok' || fallback === 'thailand') && !THAI_CITY.test(city))
+    return null;
   return fallback;
 }
 

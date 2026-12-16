@@ -20,6 +20,14 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
+    version: '26.12.26',
+    date: '2026-12-16',
+    pr: 176,
+    title: 'Tech agenda: events abroad filed under Bangkok and empty listings dropped',
+    summary:
+      'Events from another country filed under Bangkok by their source (".NET Conf Torino"), events known only from a listing site with no organiser, and listing-only events abroad are dropped; every event is judged again and the waiting ones are read again now.',
+  },
+  {
     version: '26.12.25',
     date: '2026-12-16',
     pr: 175,

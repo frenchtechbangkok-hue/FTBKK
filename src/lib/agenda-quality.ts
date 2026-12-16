@@ -6,7 +6,7 @@
  * every tech event is welcome, small meetups included. Elsewhere (Singapore, the rest of ASEAN,
  * France, online) only large events: major conferences, summits, expos, festivals.
  */
-import type { Region } from './agenda';
+import { THAI_CITY, type Region } from './agenda';
 
 export type Verdict = { keep: boolean; reason: string | null; large: boolean; big: boolean };
 
@@ -15,6 +15,10 @@ export interface Judged {
   url: string;
   region: Region | string;
   organiser?: string | null;
+  /** The stored city, to catch an event abroad filed under Bangkok by its source. */
+  city?: string | null;
+  /** Only a listing site's page is known (the organiser's page was not found). */
+  listingOnly?: boolean;
   startsAt: Date | null;
   endsAt?: Date | null;
   lineup?: string[];
@@ -27,6 +31,8 @@ export interface Judged {
 
 /** Thailand: every tech event. */
 export const localRegion = (region: string) => region === 'bangkok' || region === 'thailand';
+
+export const THAI_PLACE = new RegExp(`${THAI_CITY.source}|online|virtual`, 'i');
 
 /** Paper-selling "international conferences" (fees for authors, any topic, any city). */
 const PAPER_MILL_HOSTS =
@@ -72,6 +78,8 @@ export function largeScore(e: Judged) {
   if ((e.lineup?.length ?? 0) >= 12) score++;
   if (e.aiBig) score++;
   if (SMALL.test(e.title)) score -= 3;
+  // Known only from a listing site: size words and the AI's guess are not enough.
+  if (e.listingOnly) score -= 2;
   return score;
 }
 
@@ -93,8 +101,14 @@ export function judge(e: Judged): Verdict {
       (!e.text || PAPER_WORDS.test(e.text) || /US\$|\$/.test(e.price ?? '')))
   )
     return no('An academic paper conference (fees for authors), not a tech community event.');
+  if (localRegion(String(e.region)) && e.city?.trim() && !THAI_PLACE.test(e.city))
+    return no(`Not in Thailand (${e.city.trim().slice(0, 40)}): filed under the wrong region.`);
   if (OFF_TOPIC.test(e.title) || OFF_TOPIC.test(e.organiser ?? ''))
     return no('Not a tech event (defence, carbon markets, construction, property or jobs).');
+  if (e.listingOnly && !e.organiser?.trim())
+    return no(
+      'Only a listing site knows it: no organiser and no organiser page found, so nothing to check.',
+    );
   const score = largeScore(e);
   const large = score >= (e.region === 'france' ? 3 : 2);
   if (!localRegion(e.region) && !large)
