@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import { Alert, Image, Linking, Text, View } from 'react-native';
+import { Alert, Image, Linking, Platform, Text, View } from 'react-native';
+import { WebView } from 'react-native-webview';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { api, type PostDetail } from '../../src/api';
+import { SITE_URL, api, type PostDetail } from '../../src/api';
 import { useLoad } from '../../src/useLoad';
 import { Badge, Button, Card, ErrorBox, Loading, Muted, Screen, styles } from '../../src/ui';
 import { colors, space } from '../../src/theme';
 import { dayTime } from '../../src/format';
 
 /**
- * The post's text, readable on a phone: Markdown shown as plain paragraphs (headings bold, the
+ * For an older site without the HTML preview: Markdown shown as plain paragraphs (headings bold, the
  * link and image syntax reduced to their words). The web page is one tap away.
  */
 function Body({ md }: { md: string }) {
@@ -38,6 +39,57 @@ function Body({ md }: { md: string }) {
         );
       })}
     </View>
+  );
+}
+
+/** The page around the post's HTML: the blog's look, pictures fitted to the phone's width. */
+const page = (html: string) => `<!doctype html><html><head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; padding: 0; font: 16px/1.55 -apple-system, system-ui, Roboto, sans-serif;
+    color: ${colors.ink}; background: ${colors.paper}; overflow-wrap: break-word; }
+  h1, h2, h3, h4 { color: ${colors.navy}; line-height: 1.25; margin: 1.2em 0 .5em; }
+  h1 { font-size: 24px; } h2 { font-size: 21px; } h3 { font-size: 18px; }
+  p, ul, ol, blockquote, table { margin: 0 0 1em; }
+  a { color: ${colors.accent}; }
+  img { max-width: 100%; height: auto; border-radius: 10px; display: block; margin: 1em auto; }
+  blockquote { border-left: 3px solid ${colors.line}; padding-left: 12px; color: ${colors.muted}; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; display: block; overflow-x: auto; }
+  th, td { border: 1px solid ${colors.line}; padding: 6px 8px; text-align: left; }
+  #post > :first-child { margin-top: 0; }
+</style></head><body><div id="post">${html}</div>
+<script>
+  // Tell the app the page's height so it can show the whole post without a second scroll.
+  function size() { window.ReactNativeWebView.postMessage(String(document.getElementById('post').scrollHeight)); }
+  window.addEventListener('load', size);
+  Array.from(document.images).forEach(function (i) { i.addEventListener('load', size); });
+  new ResizeObserver(size).observe(document.getElementById('post'));
+  size();
+</script></body></html>`;
+
+/** The post as the blog shows it, pictures included; a tapped link opens in the browser. */
+function Preview({ html }: { html: string }) {
+  const [height, setHeight] = useState(300);
+  return (
+    <WebView
+      originWhitelist={['*']}
+      source={{ html: page(html), baseUrl: SITE_URL }}
+      style={{ height, backgroundColor: 'transparent' }}
+      scrollEnabled={false}
+      onMessage={(e) => {
+        const h = Number(e.nativeEvent.data);
+        if (h > 0) setHeight(Math.ceil(h) + 8);
+      }}
+      onShouldStartLoadWithRequest={(r) => {
+        // The page itself loads in place; any link the person taps opens outside the app.
+        // (Android only asks for later loads, which are always taps; iOS says which.)
+        if (Platform.OS === 'ios' && r.navigationType !== 'click') return true;
+        void Linking.openURL(r.url);
+        return false;
+      }}
+      setSupportMultipleWindows={false}
+      accessibilityLabel="Post text"
+    />
   );
 }
 
@@ -121,7 +173,7 @@ export default function PostScreen() {
             {data.excerpt}
           </Text>
         ) : null}
-        <Body md={data.bodyMd} />
+        {data.html ? <Preview html={data.html} /> : <Body md={data.bodyMd} />}
       </Card>
       {live ? (
         <Button

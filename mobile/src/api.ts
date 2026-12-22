@@ -182,6 +182,75 @@ export interface PostRow {
 
 export interface PostDetail extends PostRow {
   bodyMd: string;
+  /** The text as the blog shows it (safe HTML, absolute links and pictures); older sites: none. */
+  html?: string;
+  editUrl: string;
+}
+
+export type MessageFolder = 'new' | 'answered' | 'handled';
+
+export interface MessageRow {
+  id: number;
+  name: string;
+  email: string;
+  company: string | null;
+  topic: string;
+  preview: string;
+  status: MessageFolder | 'spam' | 'deleted';
+  createdAt: string;
+}
+
+export interface Messages {
+  folder: MessageFolder;
+  counts: Record<MessageFolder, number>;
+  messages: MessageRow[];
+}
+
+export interface MessageDetail extends MessageRow {
+  message: string;
+  folderLabel: string;
+  details: { label: string; value: string }[];
+  notes: { id: number; kind: 'note' | 'status'; body: string; author: string; at: string }[];
+  url: string;
+}
+
+export interface AgendaRow {
+  id: number;
+  title: string;
+  status: 'pending' | 'review' | 'published' | 'hidden' | 'rejected';
+  when: string;
+  startsAt: string | null;
+  region: string;
+  city: string | null;
+  organiser: string | null;
+  price: string | null;
+  big: boolean;
+  image: string | null;
+  warnings: number;
+  maybeDuplicate: boolean;
+}
+
+export interface Agenda {
+  review: AgendaRow[];
+  upcoming: AgendaRow[];
+  upcomingTotal: number;
+  url: string;
+}
+
+export interface AgendaDetail extends AgendaRow {
+  summary: string | null;
+  description: string | null;
+  venue: string | null;
+  address: string | null;
+  language: string | null;
+  topics: string[];
+  lineup: string[];
+  notes: string[];
+  foundVia: string;
+  suggestedBy: string | null;
+  duplicateOf: { id: number; title: string; status: string } | null;
+  link: string;
+  publicUrl: string | null;
   editUrl: string;
 }
 

@@ -15,6 +15,9 @@ function openFromNotification(data: Record<string, unknown> | undefined) {
     router.navigate({ pathname: '/review', params: { tab: screen } });
   else if (screen === 'post' && typeof data?.id === 'number') router.push(`/post/${data.id}`);
   else if (screen === 'posts') router.navigate('/posts');
+  else if (screen === 'message' && typeof data?.id === 'number') router.push(`/message/${data.id}`);
+  else if (screen === 'messages') router.navigate('/messages');
+  else if (screen === 'agenda') router.navigate({ pathname: '/events', params: { tab: 'agenda' } });
   else router.navigate('/');
 }
 
@@ -56,6 +59,9 @@ function Gate() {
       <Stack.Screen name="event/[id]" options={{ title: 'Event' }} />
       <Stack.Screen name="event/scan" options={{ title: 'Scan a ticket', presentation: 'modal' }} />
       <Stack.Screen name="post/[id]" options={{ title: 'Post' }} />
+      <Stack.Screen name="message/[id]" options={{ title: 'Message' }} />
+      <Stack.Screen name="agenda/[id]" options={{ title: 'Tech agenda' }} />
+      <Stack.Screen name="emails-sent" options={{ title: 'Emails we sent' }} />
       <Stack.Screen name="settings" options={{ title: 'Settings' }} />
     </Stack>
   );

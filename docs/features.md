@@ -891,24 +891,51 @@ one route file `src/pages/api/app/[...path].ts`), which reuses the web admin's o
 always agree:
 
 - **Home**: greeting, "Waiting for you" (the dashboard's counts, `loadWaitingCounts` in
-  `src/lib/dashboard.ts`; members and listings open their app screen, the rest the web page),
+  `src/lib/dashboard.ts`; members, listings, messages and drafts open their app screen, the rest
+  the web page),
   registrations and new members over 7 days against the 7 before, the next 3 events, latest
   activity.
 - **To review**: Members (to review, or joined in the last 30 days) with "Looks good" (marks them
   reviewed, `applyMemberAction`), "Mark all as reviewed" and Suspend with a reason; Ecosystem
   listings (new listings, changes, claims, company memberships: `reviewItems`/`decide` from
   `src/lib/moderation.ts`) with Approve, or Reject with a reason that is emailed.
-- **Events**: coming up (drafts too) and recent ones with their fill; an event shows registered,
-  checked in and waitlist (in people, guests included), a search by name, email, company or
-  ticket code, a tap to check someone in (tap again to undo) and **Scan a ticket**, which reads
-  the QR codes of the confirmation emails one after the other (`expo-camera`). Check-in goes
-  through `toggleCheckIn` (`src/lib/checkin.ts`), shared with the web check-in screen. Walk-ins
-  stay on the web check-in screen (linked).
-- **Blog**: drafts and published posts; a post reads as text with its cover, **Publish now**
-  (a future date becomes now) or **Unpublish** (`setPostStatus`, same audit entry as the web
-  editor). Writing and editing stay in the web admin.
-- **Emails**: all emails of the last 30 days (sent, delivered, opened, clicked), scheduled
-  newsletters, the last 10 newsletters and community emails with their figures.
+- **Events**, with two segments. **Our events**: coming up (drafts too) and recent ones with
+  their fill; an event shows registered, checked in and waitlist (in people, guests included), a
+  search by name, email, company or ticket code, a tap to check someone in (tap again to undo) and
+  **Scan a ticket**, which reads the QR codes of the confirmation emails one after the other
+  (`expo-camera`). Check-in goes through `toggleCheckIn` (`src/lib/checkin.ts`), shared with the
+  web check-in screen. Walk-ins stay on the web check-in screen (linked). **Tech agenda**: the
+  events waiting in To review (`reviewList`), then the published ones coming up (first 60,
+  `publishedList`), each with its picture, date, place, organiser, price and its warnings ("Maybe
+  a duplicate", "2 to check"). An event (`/agenda/[id]` in the app, `GET /api/app/agenda/:id`)
+  shows the picture, summary, details, what to check and the description, with **Publish**, **Not
+  relevant**, **Hide from the agenda**, **Back to review** and **Merge into the other event** when
+  it may be a duplicate. The buttons call `applyEventAction` (`src/lib/agenda-admin.ts`), the same
+  function as the web admin's Tech agenda buttons, with the same Actions log entry. Editing an
+  event and the sources stay in the web admin (linked). Home's "Waiting for you" line for the
+  Tech agenda opens this segment.
+- **Blog**: drafts and published posts; a post shows its cover and its text as the blog does
+  (`postPreviewHtml` in `src/lib/app-data.ts`: Markdown to safe HTML with `renderMarkdown`,
+  `{{download:}}` links expanded, every `/media/…` picture and site link made absolute; event
+  cards and buttons are left out) in a `react-native-webview` that grows to the text's height;
+  a tapped link opens in the browser. **Publish now** (a future date becomes now) or
+  **Unpublish** (`setPostStatus`, same audit entry as the web editor). Writing and editing stay in
+  the web admin. Pictures in the app (covers, listing logos, agenda pictures) are sent as full
+  addresses, since a phone can't resolve `/media/…`.
+- **Messages**: the contact-form messages (Admin > Messages, `/admin/submissions`) in three
+  folders, **Inbox**, **Answered** and **Handled**, with their counts. A message shows the whole
+  text, the other fields the form sent and its history (notes and moves, `notesFor`). **Reply**
+  writes an answer in the app and sends it from the site (`replyToMessage` in
+  `src/lib/messages.ts`, `POST /api/app/messages/:id` with `action: reply`): subject "Re: your
+  message to La French Tech Bangkok", signed with the admin's first name, the original message
+  quoted, Reply-To the admin's own email so the answer lands in their mailbox. The text is saved
+  as a note "Replied by email" and the message moves to Answered. An address on the do-not-email
+  list is refused with a message. Also **Mark answered**, **Mark handled**, **Back to Inbox**,
+  **Add a note**, **Spam** (blocks the sender's address, as the web's default) and **Delete**
+  (the Deleted folder), all through `applyMessageAction`. These calls leave the edge cache alone.
+  At the bottom, **Emails we sent** opens the sending figures: all emails of the last 30 days
+  (sent, delivered, opened, clicked), scheduled newsletters, the last 10 newsletters and community
+  emails with their figures. A "New to review" push with only messages opens Messages.
 - **Settings**: who is signed in, the two notification switches, sign out.
 
 **Sign-in** (`src/lib/app-auth.ts`): Cloudflare Access can't sit in front of a native app, so the

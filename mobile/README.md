@@ -1,14 +1,16 @@
 # FT Bangkok Admin (phone app for the board)
 
 The essentials of the website's admin on iPhone and Android: what is waiting, members and
-ecosystem listings to approve, events with QR check-in, publishing draft posts, the emails and
-newsletters sent, and push notifications. Built with [Expo](https://expo.dev) (SDK 58,
+ecosystem listings to approve, events with QR check-in, the Tech agenda to review, post previews
+and publishing drafts, contact-form messages answered by email, the emails and newsletters sent,
+and push notifications. Built with [Expo](https://expo.dev) (SDK 58,
 expo-router). It talks to the website's `/api/app/*` (`src/lib/app-api.ts`); what each screen
 does is in `docs/features.md` > "Mobile app for the board", how to use it in `docs/admin.md`.
 
 ```text
-app/              screens (expo-router): sign-in, tabs (home, to review, events, blog, emails),
-                  event/[id] + event/scan (check-in), post/[id], settings
+app/              screens (expo-router): sign-in, tabs (home, to review, events + tech agenda,
+                  blog, messages), event/[id] + event/scan (check-in), agenda/[id], post/[id]
+                  (preview in react-native-webview), message/[id] (reply), emails-sent, settings
 src/              API client and token storage, push registration, UI pieces, theme
 assets/           icon, Android adaptive icon, splash (replace with 1024 px artwork before the stores)
 ```

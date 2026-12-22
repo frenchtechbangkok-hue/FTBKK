@@ -4,6 +4,7 @@ import { asc, eq, inArray } from 'drizzle-orm';
 import { getDb } from '../db';
 import { blockedSenders, messageNotes, submissions, type Submission } from '../db/schema';
 import { BlockPattern, canBlockDomain, domainOf, matchesPattern } from './blocked-senders';
+import { sendEmail } from './email';
 
 // Kept here too for older imports.
 export { blockedBy, canBlockDomain, domainOf } from './blocked-senders';
@@ -165,6 +166,13 @@ export async function notesFor(ids: number[]) {
 
 /** A mailto: link that opens a reply with the original message quoted. */
 export function replyLink(s: Pick<Submission, 'payload' | 'createdAt'>) {
+  const { name, subject, quoted, date } = replyParts(s);
+  const body = `Hello ${name.split(' ')[0] ?? ''},\n\n\n\nOn ${date}, ${name} wrote:\n${quoted}`;
+  return `mailto:${encodeURIComponent(emailOf(s))}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+/** The subject and the quoted message of an answer (the mailto link and the app's reply). */
+function replyParts(s: Pick<Submission, 'payload' | 'createdAt'>) {
   const p = s.payload;
   const name = typeof p.name === 'string' ? p.name : '';
   const topic =
@@ -174,7 +182,50 @@ export function replyLink(s: Pick<Submission, 'payload' | 'createdAt'>) {
     .map((l) => `> ${l}`)
     .join('\n');
   const date = s.createdAt.toISOString().slice(0, 10);
-  const body = `Hello ${name.split(' ')[0] ?? ''},\n\n\n\nOn ${date}, ${name} wrote:\n${quoted}`;
-  const subject = `Re: your message to La French Tech Bangkok${topic}`;
-  return `mailto:${encodeURIComponent(emailOf(s))}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return { name, subject: `Re: your message to La French Tech Bangkok${topic}`, quoted, date };
+}
+
+export const MessageReply = z.object({
+  body: z.string().trim().min(1, 'Write your answer first.').max(8000),
+});
+
+/**
+ * Answers a message by email from the site (the phone app's Reply): the sender's answer comes
+ * back to the admin who wrote it (Reply-To), the text is kept as a note on the message and the
+ * message moves to Answered. `signature` is the admin's first name, when known.
+ */
+export async function replyToMessage(
+  id: number,
+  text: string,
+  actor: string,
+  signature: string | null,
+): Promise<{ ok: true } | { error: string }> {
+  const db = getDb();
+  const [s] = await db.select().from(submissions).where(eq(submissions.id, id)).limit(1);
+  if (!s) return { error: 'This message no longer exists.' };
+  const to = emailOf(s);
+  if (!to.includes('@')) return { error: 'This message has no email address to answer.' };
+  const { name, subject, quoted, date } = replyParts(s);
+  const res = await sendEmail({
+    to,
+    subject,
+    paragraphs: [
+      ...text
+        .split(/\n{2,}/)
+        .map((p) => p.trim())
+        .filter(Boolean),
+      `${signature ? `${signature}\n` : ''}La French Tech Bangkok`,
+      `On ${date}, ${name || 'you'} wrote:\n${quoted}`,
+    ],
+    replyTo: actor.includes('@') ? actor : undefined,
+    campaign: 'message.reply',
+  });
+  if (res.suppressed?.length)
+    return { error: 'This address is on the do-not-email list (it bounced or complained before).' };
+  if (!res.ok) return { error: `The email was not sent: ${res.error ?? 'unknown error'}.` };
+  await db
+    .insert(messageNotes)
+    .values({ submissionId: id, body: `Replied by email:\n\n${text}`, author: actor });
+  if (s.status !== 'answered') await setStatus([id], 'answered', actor, 'replied by email');
+  return { ok: true };
 }

@@ -62,9 +62,10 @@ secrets and webhook addresses are also set up, with a do-not-email list for boun
 Reports open on the last 30 days, charted day by day (longer periods by week, month or year).
 
 **Mobile app** for the board (iPhone and Android, Expo, in `mobile/`): what is waiting, members and
-ecosystem listings to approve, events with QR check-in at the door, publishing draft posts, the
-emails and newsletters sent with their figures, and push notifications (new things to review,
-event of the day). Board members sign in with an emailed code; Settings > Mobile app lists who can.
+ecosystem listings to approve, events with QR check-in at the door, the Tech agenda to review and
+publish, post previews with their pictures and publishing drafts, contact-form messages answered
+by email from the app, the emails and newsletters sent with their figures, and push notifications
+(new things to review, event of the day). Board members sign in with an emailed code; Settings > Mobile app lists who can.
 Each admin picks their own alerts (push, email, both or none) in Settings > My alerts or in the app.
 
 Full detail: [docs/features.md](docs/features.md) (every feature, with the files behind it) and
