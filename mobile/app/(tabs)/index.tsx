@@ -41,6 +41,9 @@ export default function HomeScreen() {
     if (w.screen === 'members' || w.screen === 'listings')
       router.navigate({ pathname: '/review', params: { tab: w.screen } });
     else if (w.screen === 'posts') router.navigate('/posts');
+    else if (w.screen === 'messages') router.navigate('/messages');
+    else if (w.screen === 'agenda')
+      router.navigate({ pathname: '/events', params: { tab: 'agenda' } });
     else void Linking.openURL(w.url);
   };
   return (

@@ -45,7 +45,10 @@ export default function TabsLayout() {
         name="posts"
         options={{ title: 'Blog', tabBarIcon: icon('newspaper-outline') }}
       />
-      <Tabs.Screen name="emails" options={{ title: 'Emails', tabBarIcon: icon('mail-outline') }} />
+      <Tabs.Screen
+        name="messages"
+        options={{ title: 'Messages', tabBarIcon: icon('mail-outline') }}
+      />
     </Tabs>
   );
 }

@@ -8,7 +8,7 @@ import Alert from '../../../components/Alert.astro';
 import Badge from '../../../components/Badge.astro';
 import Button from '../../../components/Button.astro';
 import { getDb } from '../../../db';
-import { agendaEvents, agendaSources } from '../../../db/schema';
+import { agendaSources } from '../../../db/schema';
 import {
   EventAction,
   ScoutingForm,
@@ -16,6 +16,7 @@ import {
   SourceForm,
   addSource,
   agendaFigures,
+  applyEventAction,
   eventById,
   publishedList,
   reviewList,
@@ -48,26 +49,7 @@ if (Astro.request.method === 'POST') {
     if (!parsed.success || !e) error = 'That event no longer exists.';
     else {
       const { action, addSource: alsoSource } = parsed.data;
-      if (action === 'merge') {
-        const { mergeInto } = await import('../../../lib/agenda-run');
-        await mergeInto(e);
-      } else {
-        const status = {
-          publish: 'published',
-          reject: 'rejected',
-          hide: 'hidden',
-          review: 'review',
-        }[action];
-        await db
-          .update(agendaEvents)
-          .set({
-            status: status as 'published',
-            publishedAt: action === 'publish' ? (e.publishedAt ?? new Date()) : e.publishedAt,
-            dupOf: action === 'publish' ? null : e.dupOf,
-            updatedAt: new Date(),
-          })
-          .where(eq(agendaEvents.id, e.id));
-      }
+      await applyEventAction(e, action, actor);
       if (alsoSource && e.organiserUrl)
         await addSource(
           {
@@ -79,7 +61,6 @@ if (Astro.request.method === 'POST') {
           },
           actor,
         );
-      await audit(actor, action, 'agenda_event', e.id, null, { title: e.title });
       return Astro.redirect(`/admin/tech-agenda?tab=${tab}&view=${view}&saved=done`);
     }
   } else if (kind === 'source-add') {

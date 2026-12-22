@@ -3,9 +3,22 @@
  * loader reuses the admin's own logic (dashboard, moderation, members, check-in, newsletters), so
  * the app and the web admin always agree. Dates go out as ISO strings (JSON.stringify).
  */
-import { and, asc, desc, eq, gte, inArray, isNull, lt } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt } from 'drizzle-orm';
 import { getDb } from '../db';
-import { communityEmails, events, members, newsletters, posts, registrations } from '../db/schema';
+import {
+  communityEmails,
+  events,
+  members,
+  newsletters,
+  posts,
+  registrations,
+  submissions,
+  type AgendaEvent,
+  type Submission,
+} from '../db/schema';
+import { folderLabel, notesFor, topicLabel } from './messages';
+import { eventById, publishedList, reviewList } from './agenda-admin';
+import { agendaDate, regionLabel } from './agenda';
 import {
   adminFirstName,
   daysUntil,
@@ -23,14 +36,23 @@ import { campaignsFigures, emailTotals, sendFigures, type EmailTotals } from './
 import { campaignOf } from './newsletters';
 import { siteUrl } from './site';
 import { mediaUrl } from './format';
+import { expandDownloads, withoutCardTags } from './markdown';
 import { audit } from './orgs';
 import { DAY_MS } from './lifecycle';
+
+/** A picture or file on the site as a full address: the phone has no site to resolve "/media/…". */
+const absoluteMedia = (key: string | null | undefined) => {
+  const u = mediaUrl(key);
+  return u ? siteUrl(u) : null;
+};
 
 /** Which app screen a "Waiting for you" line opens (the web page when the app has none). */
 const WAITING_SCREENS: Record<string, string> = {
   '/admin/ecosystem': 'listings',
   '/admin/members': 'members',
   '/admin/posts': 'posts',
+  '/admin/submissions': 'messages',
+  '/admin/tech-agenda': 'agenda',
 };
 
 /** Home: greeting, what is waiting, the last 7 days, the next events and the latest activity. */
@@ -135,7 +157,7 @@ export async function appListings() {
       id: it.org.id,
       name: it.org.name,
       website: it.org.website,
-      logo: mediaUrl(it.org.logoKey),
+      logo: absoluteMedia(it.org.logoKey),
     },
     details: it.details.map(([label, value]) => ({ label, value })),
     diff: (it.diff ?? []).map(([field, before, after]) => ({ field, before, after })),
@@ -241,7 +263,7 @@ export async function appPosts() {
   return rows.map(({ coverKey, ...p }) => ({
     ...p,
     authors: p.authors.map((a) => a.name),
-    cover: mediaUrl(coverKey),
+    cover: absoluteMedia(coverKey),
     url: siteUrl(`/blog/${p.slug}`),
   }));
 }
@@ -259,10 +281,25 @@ export async function appPost(id: number) {
     publishedAt: p.publishedAt,
     updatedAt: p.updatedAt,
     authors: p.authors.map((a) => a.name),
-    cover: mediaUrl(p.coverKey),
+    cover: absoluteMedia(p.coverKey),
+    html: await postPreviewHtml(p.bodyMd, p.attachments),
     url: siteUrl(`/blog/${p.slug}`),
     editUrl: siteUrl(`/admin/posts/${p.id}`),
   };
+}
+
+/**
+ * The post's text as the blog shows it (Markdown to safe HTML, {{download:}} links expanded), with
+ * every site link and picture made absolute, for the app's preview. Event cards and buttons
+ * ({{event:}}, {{button:}}) are left out: the web page shows them.
+ */
+export async function postPreviewHtml(
+  md: string,
+  attachments: { name: string; key: string; size?: number }[],
+) {
+  const { renderMarkdown } = await import('./markdown-render');
+  const html = renderMarkdown(withoutCardTags(expandDownloads(md, attachments, mediaUrl)));
+  return html.replace(/(src|href)="\/(?!\/)/g, (_all, attr: string) => `${attr}="${siteUrl('/')}`);
 }
 
 /**
@@ -352,5 +389,132 @@ export async function appEmails(now = new Date()) {
       url: siteUrl(`/admin/newsletters/${n.id}`),
     })),
     community: community.map((c, i) => ({ ...c, figures: rates(communityFigures[i]) })),
+  };
+}
+
+// ---------- messages received (contact form) ----------
+
+const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+/** The folders the app shows: what still needs an answer, and what was dealt with. */
+export const APP_MESSAGE_FOLDERS = ['new', 'answered', 'handled'] as const;
+export type AppMessageFolder = (typeof APP_MESSAGE_FOLDERS)[number];
+
+function messageRow(s: Submission) {
+  const p = s.payload;
+  return {
+    id: s.id,
+    name: str(p.name) || 'Anonymous',
+    email: str(p.email),
+    company: str(p.company) || null,
+    topic: topicLabel(p.topic) || s.type,
+    preview: str(p.message).replace(/\s+/g, ' ').slice(0, 160),
+    status: s.status,
+    createdAt: s.createdAt,
+  };
+}
+
+/** Messages > Inbox, Answered or Handled: newest first, with each folder's count. */
+export async function appMessages(folder: AppMessageFolder) {
+  const db = getDb();
+  const [rows, counts] = await Promise.all([
+    db
+      .select()
+      .from(submissions)
+      .where(eq(submissions.status, folder))
+      .orderBy(desc(submissions.createdAt))
+      .limit(100),
+    db
+      .select({ status: submissions.status, n: count() })
+      .from(submissions)
+      .where(inArray(submissions.status, [...APP_MESSAGE_FOLDERS]))
+      .groupBy(submissions.status),
+  ]);
+  return {
+    folder,
+    counts: Object.fromEntries(
+      APP_MESSAGE_FOLDERS.map((f) => [f, counts.find((c) => c.status === f)?.n ?? 0]),
+    ) as Record<AppMessageFolder, number>,
+    messages: rows.map(messageRow),
+  };
+}
+
+/** One message: the whole text, the other fields the form sent, and the team's notes on it. */
+export async function appMessage(id: number) {
+  const [s] = await getDb().select().from(submissions).where(eq(submissions.id, id)).limit(1);
+  if (!s) return null;
+  const notes = (await notesFor([id])).get(id) ?? [];
+  const shown = new Set(['name', 'email', 'company', 'topic', 'message']);
+  return {
+    ...messageRow(s),
+    message: str(s.payload.message),
+    folderLabel: folderLabel(s.status),
+    details: Object.entries(s.payload)
+      .filter(
+        ([k, v]) => !shown.has(k) && (typeof v === 'string' || typeof v === 'number') && v !== '',
+      )
+      .map(([k, v]) => ({ label: k.replace(/([a-z])([A-Z])/g, '$1 $2'), value: String(v) })),
+    notes: notes.map((n) => ({
+      id: n.id,
+      kind: n.kind,
+      body: n.body,
+      author: n.author,
+      at: n.createdAt,
+    })),
+    url: siteUrl(`/admin/submissions?folder=${s.status}`),
+  };
+}
+
+// ---------- Tech agenda (third-party events) ----------
+
+function agendaRow(e: AgendaEvent) {
+  return {
+    id: e.id,
+    title: e.title,
+    status: e.status,
+    when: agendaDate(e),
+    startsAt: e.startsAt,
+    region: regionLabel(e.region),
+    city: e.city,
+    organiser: e.organiser,
+    price: e.price,
+    big: e.big,
+    image: absoluteMedia(e.imageKey) ?? (e.imageUrl?.startsWith('https://') ? e.imageUrl : null),
+    warnings: e.notes.length,
+    maybeDuplicate: e.dupOf !== null,
+  };
+}
+
+/** Tech agenda: what waits for a decision, then what is published and coming up. */
+export async function appAgenda(now = new Date()) {
+  const [review, upcoming] = await Promise.all([reviewList(), publishedList('upcoming', now)]);
+  return {
+    review: review.map(agendaRow),
+    upcoming: upcoming.slice(0, 60).map(agendaRow),
+    upcomingTotal: upcoming.length,
+    url: siteUrl('/admin/tech-agenda'),
+  };
+}
+
+/** One agenda event with what the team needs to decide. */
+export async function appAgendaEvent(id: number) {
+  const e = await eventById(id);
+  if (!e) return null;
+  const dup = e.dupOf ? await eventById(e.dupOf) : null;
+  return {
+    ...agendaRow(e),
+    summary: e.summary,
+    description: e.description,
+    venue: e.venue,
+    address: e.address,
+    language: e.language,
+    topics: e.topics,
+    lineup: e.lineup,
+    notes: e.notes,
+    foundVia: e.foundVia,
+    suggestedBy: e.suggestedBy,
+    duplicateOf: dup ? { id: dup.id, title: dup.title, status: dup.status } : null,
+    link: e.url,
+    publicUrl: e.status === 'published' ? siteUrl(`/tech-agenda/${e.slug}`) : null,
+    editUrl: siteUrl(`/admin/tech-agenda/${e.id}`),
   };
 }

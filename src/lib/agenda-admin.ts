@@ -101,6 +101,35 @@ export function localInput(d: Date | null, tz: string) {
   return `${p('year')}-${p('month')}-${p('day')}T${p('hour')}:${p('minute')}`;
 }
 
+/**
+ * Publish, Not relevant, Hide, Back to review or Merge on one event (the web admin's buttons and
+ * the phone app), with its Actions log entry.
+ */
+export async function applyEventAction(
+  e: AgendaEvent,
+  action: z.infer<typeof EventAction>['action'],
+  actor: string,
+) {
+  if (action === 'merge') {
+    const { mergeInto } = await import('./agenda-run');
+    await mergeInto(e);
+  } else {
+    const status = (
+      { publish: 'published', reject: 'rejected', hide: 'hidden', review: 'review' } as const
+    )[action];
+    await getDb()
+      .update(agendaEvents)
+      .set({
+        status,
+        publishedAt: action === 'publish' ? (e.publishedAt ?? new Date()) : e.publishedAt,
+        dupOf: action === 'publish' ? null : e.dupOf,
+        updatedAt: new Date(),
+      })
+      .where(eq(agendaEvents.id, e.id));
+  }
+  await audit(actor, action, 'agenda_event', e.id, null, { title: e.title });
+}
+
 export async function eventById(eventId: number) {
   const [e] = await getDb()
     .select()

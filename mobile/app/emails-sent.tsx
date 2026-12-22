@@ -1,9 +1,9 @@
 import { Linking, Pressable, Text, View } from 'react-native';
-import type { Emails, Figures } from '../../src/api';
-import { useLoad } from '../../src/useLoad';
-import { Card, Empty, ErrorBox, H2, Loading, Muted, Screen, styles } from '../../src/ui';
-import { colors, space } from '../../src/theme';
-import { day, dayTime, pct } from '../../src/format';
+import type { Emails, Figures } from '../src/api';
+import { useLoad } from '../src/useLoad';
+import { Card, Empty, ErrorBox, H2, Loading, Muted, Screen, styles } from '../src/ui';
+import { colors, space } from '../src/theme';
+import { day, dayTime, pct } from '../src/format';
 
 function Rates({ f }: { f: Figures | null }) {
   if (!f) return <Muted style={{ fontSize: 13 }}>No delivery figures yet.</Muted>;
@@ -25,7 +25,7 @@ function Rates({ f }: { f: Figures | null }) {
   );
 }
 
-export default function EmailsScreen() {
+export default function EmailsSent() {
   const { data, error, refreshing, reload } = useLoad<Emails>('emails');
   if (!data)
     return error ? (

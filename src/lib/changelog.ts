@@ -20,6 +20,14 @@ export const REPO_URL = 'https://github.com/frenchtechbangkok-hue/FTBKK';
 
 export const RELEASES: Release[] = [
   {
+    version: '26.12.27',
+    date: '2026-12-22',
+    pr: 178,
+    title: 'Phone app: Tech agenda, messages with replies, post previews with pictures',
+    summary:
+      'The board app now has the Tech agenda (Events > Tech agenda: publish, hide or set aside the events found), a Messages tab with the contact-form messages you can answer by email right from the phone (the sending figures moved under it), and blog posts shown as on the blog, pictures included.',
+  },
+  {
     version: '26.12.26',
     date: '2026-12-16',
     pr: 176,

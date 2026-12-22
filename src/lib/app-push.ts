@@ -52,7 +52,8 @@ export function waitingMessage(
     s && plural(s, 'message'),
   ].filter(Boolean);
   // The tap opens the screen of the only kind, else the home screen.
-  const screen = m && !l && !s ? 'members' : l && !m && !s ? 'listings' : 'home';
+  const screen =
+    m && !l && !s ? 'members' : l && !m && !s ? 'listings' : s && !m && !l ? 'messages' : 'home';
   return {
     title: 'New to review',
     body: `${parts.join(', ')}. Tap to see them.`,

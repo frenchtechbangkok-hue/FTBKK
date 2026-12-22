@@ -1174,13 +1174,26 @@ The board has a phone app for iPhone and Android with the essentials of the admi
 - **To review**: new **Members** ("Looks good" marks them as seen, or Suspend with a reason for
   the team) and **Ecosystem listings** (new listings, changes, claims, company memberships:
   Approve, or Reject with a reason that is emailed to the person).
-- **Events**: each event's registrations, with a tap to check someone in (tap again to undo),
-  a search, and **Scan a ticket** to read the QR codes at the door one after the other.
-  Walk-ins are added from the web check-in screen (the event links to it).
-- **Blog**: read a draft and **Publish now**, or take a published post back to draft. Writing and
-  editing stay on the website.
-- **Emails**: what was sent in the last 30 days, scheduled newsletters, and each newsletter and
-  community email with how many were delivered, opened and clicked.
+- **Events**: two tabs at the top. **Our events**: each event's registrations, with a tap to
+  check someone in (tap again to undo), a search, and **Scan a ticket** to read the QR codes at
+  the door one after the other. Walk-ins are added from the web check-in screen (the event links
+  to it). **Tech agenda**: the events found by the agenda's checks that wait for a decision, then
+  the published ones coming up. Tap one to see its picture and details, what to check (a possible
+  duplicate, a price not found...) and decide: **Publish**, **Not relevant**, **Hide from the
+  agenda**, **Back to review**, or **Merge into the other event** for a duplicate. It works
+  exactly like the buttons of Admin > Tech agenda. To change an event's details, use **Edit on
+  the web admin**.
+- **Blog**: read a post as it looks on the blog, pictures included, then **Publish now**, or
+  take a published post back to draft. Writing and editing stay on the website.
+- **Messages**: what people sent through the contact form, in **Inbox**, **Answered** and
+  **Handled**. Open one to read it and tap **Reply**: write your answer and **Send**. It goes
+  from the website, signed with your first name and "La French Tech Bangkok", with their message
+  quoted; when they answer, it comes to your own email. Your reply is kept in the message's
+  history and the message moves to Answered, so the team sees it was done. You can also mark it
+  answered or handled, add a note for the team, move it to Spam (their next messages go straight
+  to Spam) or delete it. **Emails we sent**, at the bottom of Messages, shows what was sent in
+  the last 30 days, scheduled newsletters, and each newsletter and community email with how many
+  were delivered, opened and clicked.
 - **My alerts** (the app's Settings, the gear at the top): for each team alert a **Push** and an
   **Email** switch, the same choices as Settings > My alerts on the website. Push "New to review"
   gathers new members, listing requests and messages in one notification; "Event today", at 9:00
