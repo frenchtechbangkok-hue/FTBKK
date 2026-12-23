@@ -1,8 +1,16 @@
 import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Text, TextInput, View } from 'react-native';
+import {
+  Image,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Device from 'expo-device';
-import { api } from '../src/api';
+import { SITE_URL, api } from '../src/api';
 import { useAuth } from '../src/auth';
 import { Button, Muted, styles } from '../src/ui';
 import { colors, space } from '../src/theme';
@@ -30,12 +38,13 @@ export default function SignIn() {
     }
   };
 
-  const verify = async () => {
+  const verify = async (value = code) => {
+    if (value.length !== 6) return;
     setBusy(true);
     setError('');
     try {
       const device = Device.deviceName ?? `${Device.modelName ?? 'Phone'}`;
-      const res = await api<{ token: string }>('verify', { email, code, device });
+      const res = await api<{ token: string }>('verify', { email, code: value, device });
       await signIn(res.token);
       void registerForPush();
     } catch (e) {
@@ -53,26 +62,25 @@ export default function SignIn() {
       >
         <Image
           source={require('../assets/icon.png')}
-          style={{ width: 120, height: 120, alignSelf: 'center' }}
+          style={{ width: 72, height: 72, alignSelf: 'center', borderRadius: 16 }}
           accessibilityLabel="La French Tech Bangkok"
         />
-        <Text style={{ fontSize: 26, fontWeight: '700', color: colors.navy, textAlign: 'center' }}>
-          Board admin
+        <Text style={{ fontSize: 24, fontWeight: '700', color: colors.navy, textAlign: 'center' }}>
+          {step === 'email' ? 'Sign in' : 'Check your email'}
         </Text>
         {step === 'email' ? (
           <>
-            <Muted style={{ textAlign: 'center' }}>
-              Sign in with the email the team added in Settings &gt; Mobile app. We email you a
-              code.
-            </Muted>
+            <Muted style={{ textAlign: 'center' }}>We email you a code. No password.</Muted>
             <TextInput
               style={styles.input}
               value={email}
               onChangeText={setEmail}
-              placeholder="you@example.com"
+              placeholder="Your email"
               placeholderTextColor={colors.muted}
               autoCapitalize="none"
               autoComplete="email"
+              autoCorrect={false}
+              autoFocus
               keyboardType="email-address"
               textContentType="emailAddress"
               accessibilityLabel="Email"
@@ -88,13 +96,16 @@ export default function SignIn() {
           </>
         ) : (
           <>
-            <Muted style={{ textAlign: 'center' }}>
-              If {email} can use the app, a 6-digit code is on its way. It works for 10 minutes.
-            </Muted>
+            <Muted style={{ textAlign: 'center' }}>Type the 6-digit code sent to {email}.</Muted>
             <TextInput
               style={[styles.input, { fontSize: 28, letterSpacing: 8, textAlign: 'center' }]}
               value={code}
-              onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
+              onChangeText={(t) => {
+                const v = t.replace(/\D/g, '').slice(0, 6);
+                setCode(v);
+                // The code pasted or filled from the email signs in at once.
+                if (v.length === 6 && !busy) void verify(v);
+              }}
               placeholder="000000"
               placeholderTextColor={colors.line}
               keyboardType="number-pad"
@@ -103,8 +114,20 @@ export default function SignIn() {
               accessibilityLabel="Code from the email"
               autoFocus
             />
-            <Button label="Sign in" onPress={verify} busy={busy} disabled={code.length !== 6} />
-            <Button label="Use another email" variant="quiet" onPress={() => setStep('email')} />
+            <Button
+              label="Sign in"
+              onPress={() => void verify()}
+              busy={busy}
+              disabled={code.length !== 6}
+            />
+            <Button
+              label="Use another email"
+              variant="quiet"
+              onPress={() => {
+                setCode('');
+                setStep('email');
+              }}
+            />
           </>
         )}
         {error ? (
@@ -115,8 +138,19 @@ export default function SignIn() {
             {error}
           </Text>
         ) : null}
-        <View />
       </KeyboardAvoidingView>
+      <View style={{ paddingBottom: space(4), alignItems: 'center', gap: space(1) }}>
+        <Muted style={{ fontSize: 13 }}>
+          Only for the emails listed in Settings &gt; Mobile app.
+        </Muted>
+        <Text
+          style={{ color: colors.accent, fontSize: 13 }}
+          accessibilityRole="link"
+          onPress={() => Linking.openURL(`${SITE_URL}/admin`)}
+        >
+          {`${SITE_URL.replace(/^https:\/\//, '')}/admin`}
+        </Text>
+      </View>
     </SafeAreaView>
   );
 }
