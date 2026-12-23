@@ -22,6 +22,7 @@ export const RELEASES: Release[] = [
   {
     version: '26.12.28',
     date: '2026-12-23',
+    pr: 179,
     title: 'Phone app: simpler sign-in screen',
     summary:
       'The board app’s sign-in is shorter: your email, then the 6-digit code, which signs you in as soon as it is typed or filled from the email; the website admin address (french-tech-bangkok.com/admin) is shown at the bottom.',
