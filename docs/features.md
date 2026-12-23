@@ -942,7 +942,8 @@ always agree:
 API is outside Access and has its own login. Settings > Mobile app (`/admin/mobile-app`) lists the
 emails that may sign in (`appUsers` setting). The app asks for the email, the site emails a
 6-digit code (10 minutes, 5 tries, rate-limited per email and per connection, the same answer for
-unknown emails), and the phone gets a random 256-bit token kept in the Keychain/Keystore
+unknown emails; a full code pasted or filled from the email signs in at once, and the screen
+links the website admin, `/admin`), and the phone gets a random 256-bit token kept in the Keychain/Keystore
 (`expo-secure-store`). Only SHA-256 hashes of codes and tokens are stored (`app_login_codes`,
 `app_devices`, migration 0058). Every call checks the token and that the email is still on the
 list, so taking someone off the list or **Sign out** on a phone in Settings > Mobile app stops it
